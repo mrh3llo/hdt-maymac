@@ -1,0 +1,2 @@
+-- Không seed nhân viên, tài khoản, mật khẩu hoặc phiếu lương mẫu vào database triển khai.
+-- Nhập danh mục/chính sách đã duyệt qua API sau khi backend được hoàn thiện.

@@ -7,19 +7,33 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class DatabaseConfigurationTest {
     @TempDir Path directory;
+
+    private ApplicationContextRunner runner(Map<String, Object> environment) {
+        return new ApplicationContextRunner().withInitializer(context -> {
+            context.getEnvironment().getPropertySources().replace(
+                    StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                    new SystemEnvironmentPropertySource(
+                            StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, environment));
+            new ConfigDataApplicationContextInitializer().initialize(context);
+        });
+    }
 
     @Test
     void readsDbKeysFromLocalEnvFile() throws Exception {
         Path env = directory.resolve(".env");
         Files.writeString(env, "DB_HOST=db.example.com\nDB_PORT=5432\nDB_DATABASE=payroll\n"
                 + "DB_USERNAME=payroll_backend\nDB_PASSWORD=test-only-password\nDB_SSLMODE=require\n");
-        new ApplicationContextRunner()
-                .withInitializer(new ConfigDataApplicationContextInitializer())
+        runner(Map.of())
                 .withPropertyValues("spring.config.import=" + env.toUri() + "[.properties]")
                 .run(context -> {
                     var properties = context.getEnvironment();
@@ -35,6 +49,7 @@ class DatabaseConfigurationTest {
         String javaCommand = Path.of(System.getProperty("java.home"), "bin",
                 System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java").toString();
         try (var source = getClass().getResourceAsStream("/CheckDatabase.java")) {
+            assertNotNull(source, "CheckDatabase.java must be copied from scripts into test resources");
             Files.copy(source, directory.resolve("CheckDatabase.java"));
         }
         ProcessBuilder process = new ProcessBuilder(javaCommand, "CheckDatabase.java");
@@ -49,16 +64,23 @@ class DatabaseConfigurationTest {
 
     @Test
     void springDatasourceKeysOverrideDbAliases() {
-        new ApplicationContextRunner()
-                .withInitializer(new ConfigDataApplicationContextInitializer())
-                .withPropertyValues("spring.config.import=optional:classpath:unused.properties",
-                        "SPRING_DATASOURCE_URL=jdbc:postgresql://override.example.com/postgres?sslmode=require",
-                        "SPRING_DATASOURCE_USERNAME=override_user",
-                        "SPRING_DATASOURCE_PASSWORD=test-only-password")
+        runner(Map.of(
+                        "SPRING_DATASOURCE_URL", "jdbc:postgresql://override.example.com/postgres?sslmode=require",
+                        "SPRING_DATASOURCE_USERNAME", "override_user",
+                        "SPRING_DATASOURCE_PASSWORD", "test-only-password"))
+                .withPropertyValues("spring.config.import=optional:classpath:unused.properties")
                 .run(context -> {
                     assertEquals("jdbc:postgresql://override.example.com/postgres?sslmode=require",
                             context.getEnvironment().getProperty("spring.datasource.url"));
                     assertEquals("override_user", context.getEnvironment().getProperty("spring.datasource.username"));
+                    assertEquals("test-only-password", context.getEnvironment().getProperty("spring.datasource.password"));
                 });
+    }
+    @Test
+    void missingDatabaseConfigurationStillFailsFast() {
+        runner(Map.of())
+                .withPropertyValues("spring.config.import=optional:classpath:unused.properties")
+                .run(context -> assertThrows(IllegalArgumentException.class,
+                        () -> context.getEnvironment().getProperty("spring.datasource.url")));
     }
 }

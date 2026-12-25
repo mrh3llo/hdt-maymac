@@ -50,7 +50,7 @@ Java đọc cùng tên biến DB_* bạn đang dùng cho PHP:
 | DB_PASSWORD | Mật khẩu role DB; bắt buộc |
 | DB_SSLMODE | Giữ require hoặc thiết lập SSL đã xác minh; mặc định require |
 
-Spring Boot tạo JDBC URL từ các khóa này. Các khóa SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD vẫn được hỗ trợ và được ưu tiên nếu tồn tại.
+Spring Boot tạo JDBC URL từ các khóa này. Các biến môi trường thật SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD được Spring ưu tiên trực tiếp; không cần lặp lại DB_* khi dùng đủ ba biến này. Trong file .env dạng properties, URL tùy chỉnh dùng tên spring.datasource.url, spring.datasource.username, spring.datasource.password.
 
 Local: chạy Java từ gốc repository; application.properties nhập .env bằng tính năng config import của Spring. File dùng cú pháp Java properties: giá trị thô không bọc dấu nháy, không comment cuối dòng; dấu backslash viết thành hai backslash. Biến môi trường tiến trình ưu tiên hơn giá trị trong file. .env riêng được giữ nguyên, không đưa lên Git hay Docker image.
 
@@ -69,6 +69,8 @@ java --class-path "DUONG_DAN/postgresql-42.7.4.jar" scripts/CheckDatabase.java
 Script đọc .env và biến môi trường với cùng quy tắc như cấu hình trên, chỉ SELECT thông tin kết nối/số bảng lõi, không tạo/xóa/sửa dữ liệu. Không in mật khẩu/URL/username. Kết quả CONNECTED mới xác nhận kết nối; số bảng 0/3 trước khi cài schema vẫn là kết nối thành công. Không diễn giải lỗi DNS thành mật khẩu sai.
 
 ## 5. GitHub và Render
+
+Lỗi build trong hdv-maymac-deploy.log và cách deploy lại: [GUIDES-004](GUIDES-004-RENDER-BUILD-TROUBLESHOOTING.md).
 
 Repository đích đã cấu hình origin. .env, .env.*, logs và target bị ignore; .env.example chỉ chứa placeholder. Nếu push bị chặn, chạy ở máy có kết nối GitHub:
 

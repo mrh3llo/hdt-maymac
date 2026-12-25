@@ -13,6 +13,7 @@ Frontend đã gỡ nhãn trình diễn, tài khoản và dữ liệu mẫu; ch�
 - [Xóa bảng MayMac cũ](supabase/delete-database.sql), chỉ chạy thủ công sau backup.
 - [Schema cài mới 21 bảng](supabase/schema.sql), không seed tài khoản/dữ liệu mẫu.
 - [Mẫu biến môi trường](.env.example). .env hiện có không bị thay đổi; Spring Boot đọc .env tại thư mục chạy và hỗ trợ DB_HOST/DB_PORT/DB_DATABASE/DB_USERNAME/DB_PASSWORD/DB_SSLMODE.
+- [Khắc phục lỗi build Render](docs/guides/GUIDES-004-RENDER-BUILD-TROUBLESHOOTING.md).
 - [Hướng dẫn upload thủ công](docs/guides/GUIDES-003-RENDER-SUPABASE-DEPLOY.md).
 - [Hợp đồng API cần triển khai](docs/specifications/SPECIFICATIONS-003-API-INTEGRATION.md).
 - [Checklist](docs/planing/PLANING-002-DEVELOPMENT-CHECKLIST.md).

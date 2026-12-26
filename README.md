@@ -1,5 +1,7 @@
 # MayMac — Quản lý nhân sự và tiền lương
 
+> Build Render mới gặp Maven Central HTTP429 trước compile/DB; đã thêm retry có giới hạn, chưa redeploy xác minh. Xem [REPORTS-011](docs/reports/REPORTS-011-MAVEN-CENTRAL-RATE-LIMIT.md) và GUIDES-004. Không cần thay CSDL hoặc dependency để xử lý log này.
+
 > **D18 — Đóng băng CSDL:** SQL hiện có là tham chiếu nguyên trạng; không upgrade/reset/seed/migration/grant lên live. Kiểm tra chỉ đọc và hash baseline ở [REPORTS-010](docs/reports/REPORTS-010-DATABASE-FREEZE-HOSTED-INTEGRATION.md). Thông báo đăng nhập trong ảnh do API_BASE_URL trống, chưa gửi yêu cầu xác thực; chỉ cấu hình sau khi API thật được xác minh.
 
 Cập nhật 26/12/2026. **Website chưa hoàn thành triển khai thật và chưa sẵn sàng nghiệm thu Phase 07.** Đã có API Java dùng PostgreSQL, xác thực/phân quyền server và kiểm thử tích hợp local. T4 Hỗ trợ/KCS hoãn theo chủ dự án; Supabase đã đọc catalog, nhưng Render/InfinityFree/cookie cross-site chưa kiểm chứng. Live thiếu dấu nguồn nháp nên hiện khóa toàn bộ tính/chốt, không chỉ nhóm hỗ trợ.

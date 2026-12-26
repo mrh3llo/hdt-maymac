@@ -1,5 +1,35 @@
 # KHẮC PHỤC LỖI BUILD RENDER
 
+Cập nhật 26/12/2026. Log mới hdv-maymac-deploy.log dừng ở dependency:go-offline: Maven Central trả HTTP 429 khi tải spring-boot-starter-parent:3.3.5. Chưa biên dịch, chạy test hoặc kết nối PostgreSQL. Thông báo parent.relativePath không trỏ local POM là phần chẩn đoán kèm theo, không phải lý do đổi parent/version.
+
+## Bản sửa hiện hành cho HTTP 429
+
+Dockerfile copy scripts/maven-retry.sh trước bước tải dependency và dùng wrapper cho cả dependency:go-offline lẫn clean verify. Wrapper giữ mvn -B -ntp và toàn bộ tham số, chỉ thử lại khi lỗi tải artifact có status code 429; tối đa 4 lần, chờ 30/60/120 giây. Sau giới hạn vẫn trả exit code lỗi, không biến thất bại thành thành công. Lỗi compile/test hoặc HTTP khác không retry. Không mirror mới, không đổi TLS, không đổi dependency/JDK hoặc bỏ test. .gitattributes giữ shell script LF trên Windows/Linux.
+
+Kiểm thử độc lập, không cần Internet/Maven thật:
+
+~~~sh
+sh tests/maven-retry.test.sh
+~~~
+
+Bảy kịch bản gồm hai phase Maven, phục hồi sau429, hết giới hạn, HTTP404, compile error và test failure dù có dòng429. sleep/Maven giả giúp không chờ thật; đây không phải build Docker hoặc truy cập Central thật. Không dùng kết quả31 test Java cũ thay kiểm chứng bản sửa build này.
+
+## Deploy lại
+
+1. Commit/push Dockerfile, .gitattributes, scripts/maven-retry.sh, test và tài liệu từ working tree đã review. Không force push. Môi trường công cụ .git chỉ đọc, nên bước này chạy ở terminal chủ dự án nếu chưa có quyền ghi.
+2. Render chọn Manual Deploy → Deploy latest commit, kiểm tra đúng SHA. Log phải có COPY scripts/maven-retry.sh và RUN sh scripts/maven-retry.sh dependency:go-offline; nếu vẫn chỉ RUN mvn -B dependency:go-offline thì đang build bản cũ.
+3. Giữ cache build, không chọn clear cache chỉ để xử lý429: cache trống làm tải lại nhiều dependency. Không chạy nhiều deploy đồng thời/liên tục. Nếu hết 4 lần vẫn429, dừng và đợi giới hạn phía Central hạ xuống trước khi deploy lại; kiểm tra thông tin nhà cung cấp/Retry-After nếu có. Backoff không bảo đảm khắc phục giới hạn kéo dài ở IP build dùng chung.
+4. Khi resolve thành công, Maven vẫn phải chạy clean verify và tạo JAR/image trên Java17. Test PostgreSQL cần flag maymac.postgres.tests=true và database cô lập riêng; Docker build mặc định không chứng minh toàn bộ31 test PostgreSQL đã chạy. Không skip test để lách build.
+5. Chỉ sau build mới kiểm tra runtime Java17, Hibernate validate, JDBC/TLS và /api/v1/health. BUILD SUCCESS hoặc homepage200 riêng không chứng minh frontend đã kết nối API/DB. Giữ quy tắc đóng băng D18/D19; không chạy SQL, nâng cấp DB hoặc đổi role/grant khi xử lý lỗi này.
+
+Hướng dẫn runtime/secret/upload /maymac/: GUIDES-003. Chưa chạy Docker/Render redeploy trong phiên công cụ, nên chưa báo lỗi429 đã hết trên hosting.
+
+## Lịch sử lỗi ngày 25/12 — giữ để truy vết
+
+Nội dung dưới đây mô tả log cũ trước HTTP 429. Số9 test và lệnh Dockerfile cũ không phải tiêu chí hiện hành; không làm theo lời khuyên cấu hình đã bị quyết định mới thay thế.
+
+# KHẮC PHỤC LỖI BUILD RENDER
+
 Ngày 25/12/2026. Nguồn: hdv-maymac-deploy.log.
 
 ## 1. Hai nguyên nhân

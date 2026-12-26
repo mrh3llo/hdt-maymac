@@ -182,8 +182,7 @@ window.MM_PAGE = function (MM) {
                     ly_do: reason,
                     trang_thai: 'CHO_DUYET',
                     nguoi_duyet: null,
-                    ngay_duyet: null,
-                    ngay_tao: new Date().toISOString()
+                    ngay_duyet: null
                 }).then(function () { close(); MM.flash('Đã gửi đơn. Đơn đang chờ duyệt.'); return reload(); })
                     .catch(function (error) { MM.modalError($modal, error.message); });
             }

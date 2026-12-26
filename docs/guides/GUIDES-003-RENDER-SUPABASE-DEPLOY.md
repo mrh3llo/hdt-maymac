@@ -1,6 +1,6 @@
 # TRIỂN KHAI THỦ CÔNG — INFINITYFREE, RENDER, SUPABASE
 
-Cập nhật 24/12/2026. Website: https://kquoc-project.free.je/maymac/
+Cập nhật 26/12/2026. Website: https://kquoc-project.free.je/maymac/
 Repository đích: https://github.com/mrh3llo/web-hdt-maymac
 
 ## 1. Đường dẫn và kiến trúc
@@ -11,31 +11,25 @@ Repository đích: https://github.com/mrh3llo/web-hdt-maymac
 - API_BASE_URL trong frontend/config/config.js phải là https://TEN_DICH_VU.onrender.com/api/v1, không thêm /maymac.
 - Origin CORS là https://kquoc-project.free.je, không chứa đường dẫn. Quyền truy cập API vẫn được Java kiểm tra; origin này bao gồm các web khác trên cùng domain, cần giữ các web cùng origin đáng tin cậy.
 
-API xác thực/CRUD/CORS/session vẫn chưa hoàn thiện theo SPECIFICATIONS-003. Upload mã hoặc container khởi động chưa chứng minh luồng đăng nhập/nghiệp vụ đã chạy.
+API xác thực/CRUD/CORS/session đã có mã và kiểm thử PostgreSQL local theo SPECIFICATIONS-003; xem TESTING-002. T4 HO_TRO_KCS đang hoãn. Upload mã hoặc container khởi động chưa chứng minh luồng đăng nhập/nghiệp vụ đã chạy.
 
-## 2. Xóa bảng cũ rồi cài schema mới
+## 2. CSDL đã đóng băng — chỉ kiểm tra tương thích
 
-Nếu database hiện có dữ liệu cần giữ, xuất backup trước và kiểm tra bản sao lưu. **supabase/delete-database.sql xóa cả dữ liệu thật nếu nằm trong các bảng MayMac; không tự nhận biết demo.**
+Quyết định D18 ngày 26/12/2026 thay hướng dẫn nâng cấp/reset/grant trước đây. Không chạy schema.sql, seed.sql, upgrade-api.sql, delete-database.sql hoặc migration lên live. Không đổi role/quyền/RLS/trigger/function/ràng buộc để làm API khởi động. Giữ Hibernate ddl-auto=validate. Test ghi chỉ chạy trong DB cô lập với các SQL artifact đóng băng; không dùng live làm đích test.
 
-Thực hiện thủ công trong Supabase SQL Editor:
+SHA-256 nguyên trạng của 8 SQL artifact được ghi trong REPORTS-010. Đây là baseline mã nguồn local, chưa phải bằng chứng cấu trúc Supabase live giống local. Xác nhận đúng project trong Dashboard/Connect riêng trước kiểm tra; không gửi URL có credential hoặc mật khẩu vào chat.
 
-1. Xác nhận đúng project/database.
-2. Mở và chạy toàn bộ supabase/delete-database.sql. Script chỉ nêu 21 bảng MayMac và các function/sequence của chúng trong public; không xóa public, auth, storage, extension hoặc role. RESTRICT khiến script dừng/rollback khi có phụ thuộc từ web khác; không đổi sang CASCADE để ép chạy.
-3. Nếu có lỗi, rollback transaction còn mở trước khi sửa và chạy lại; không tiếp tục schema trên giao dịch lỗi.
-4. Khi xóa thành công, chạy toàn bộ supabase/schema.sql để cài mới.
-5. Trên DB kiểm thử, chạy supabase/tests/schema-check.sql; script rollback dữ liệu thử.
-6. Kiểm tra có 21 bảng, RLS bật, không có tài khoản/nhân viên/phiếu mẫu.
+Chạy từ thư mục gốc, script dùng cấu hình riêng hiện có và không in URL/mật khẩu:
 
-Không tự chạy script xóa khi ứng dụng khởi động hoặc deploy. Không dùng lại migrations 20261126000000 cũ: giữ để truy vết, không phải lộ trình cài mới.
-
-Schema tạo role payroll_backend ở trạng thái NOLOGIN. Để dùng role dịch vụ riêng, đặt mật khẩu mạnh trong SQL Editor:
-
-~~~sql
-alter role payroll_backend login password 'TU_DIEN_MAT_KHAU_RIENG';
-grant connect on database postgres to payroll_backend;
+~~~powershell
+java -cp "$env:USERPROFILE/.m2/repository/org/postgresql/postgresql/42.7.4/postgresql-42.7.4.jar" scripts/CheckDatabase.java --catalog *> logs/supabase-readonly-catalog.tsv
 ~~~
 
-Dùng role dịch vụ giới hạn quyền cho ứng dụng khi vận hành. Không đưa tài khoản quản trị DB, secret key, mật khẩu vào frontend hoặc Git.
+--catalog mở transaction READ ONLY, chỉ đọc catalog: bảng/cột/kiểu/nullability/default checksum, constraint/index, trigger/function checksum, RLS/policy, quyền bảng/schema/sequence. Không đọc tài khoản/mật khẩu/CCCD/phiếu lương hay thay đổi DB. Dòng READ_ONLY on phải có. Log lỗi chỉ SQLSTATE/cause. Không diễn giải log trống/thất bại thành cấu trúc tương thích.
+
+Đối chiếu metadata với logs/local-frozen-catalog.tsv từ DB kiểm thử dùng schema đóng băng. Chỉ xác nhận compatible sau khi có dữ liệu cả hai phía và đối chiếu các đối tượng mà API dùng; khác biệt default/function có thể cần đọc định nghĩa riêng trong công cụ quản trị, không tự sửa. Thiếu bảng/cột/constraint/quyền phải ghi chính xác BLOCKED, hoặc sửa Java tương thích nếu không thay nghiệp vụ/bảo mật. Catalog không tự chứng minh danh tính Supabase project; chủ dự án đối chiếu target Connect/Dashboard, không suy ra chỉ từ bảng có tên MayMac.
+
+Nếu lỗi: phân biệt EACCES/mạng công cụ, DNS, TLS, SQLSTATE28 xác thực, 42501 quyền và 42P01/42703 thiếu đối tượng. Không đoán host, tắt TLS hoặc đổi role/grant. Script nâng cấp từng được thử local trước đóng băng chỉ còn là lịch sử ở REPORTS-009/TESTING-002.
 
 ## 3. Cấu trúc .env hiện tại đã được hỗ trợ
 
@@ -48,15 +42,15 @@ Java đọc cùng tên biến DB_* bạn đang dùng cho PHP:
 | DB_DATABASE | Database; mặc định postgres |
 | DB_USERNAME | Role đăng nhập DB; pooler thường có hậu tố .PROJECT_REF |
 | DB_PASSWORD | Mật khẩu role DB; bắt buộc |
-| DB_SSLMODE | Giữ require hoặc thiết lập SSL đã xác minh; mặc định require |
+| DB_SSLMODE | Cấu hình TLS từ Connect; mặc định cũ require chưa chứng minh kiểm tra chứng thư |
 
-Spring Boot tạo JDBC URL từ các khóa này. Các biến môi trường thật SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD được Spring ưu tiên trực tiếp; không cần lặp lại DB_* khi dùng đủ ba biến này. Trong file .env dạng properties, URL tùy chỉnh dùng tên spring.datasource.url, spring.datasource.username, spring.datasource.password.
+Spring Boot tạo JDBC URL từ các khóa này. Các biến môi trường thật SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD được Spring ưu tiên trực tiếp; không cần lặp lại DB_* khi dùng đủ ba biến này. Trong file .env dạng properties cũng hỗ trợ đủ bộ SPRING_DATASOURCE_* nhờ placeholder đã bổ sung; có thể dùng spring.datasource.url/username/password, nhưng không khai báo hai bộ mâu thuẫn.
 
 Local: chạy Java từ gốc repository; application.properties nhập .env bằng tính năng config import của Spring. File dùng cú pháp Java properties: giá trị thô không bọc dấu nháy, không comment cuối dòng; dấu backslash viết thành hai backslash. Biến môi trường tiến trình ưu tiên hơn giá trị trong file. .env riêng được giữ nguyên, không đưa lên Git hay Docker image.
 
 SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY không cần cho kết nối JDBC. Java hiện không gọi Supabase Auth/Data API bằng các khóa này. Không thêm chúng vào Render nếu backend chưa sử dụng.
 
-Kiểm tra trong phiên: các khóa DB bắt buộc đều có giá trị. JDBC thử SELECT chỉ đọc bị UnknownHostException / SQLSTATE 08001; chưa xác minh được mật khẩu hay quyền. Kiểm tra DNS bổ sung: GitHub và SUPABASE_URL phân giải được, riêng DB_HOST trả ENOTFOUND. Cần kiểm tra/sửa endpoint DB, không kết luận mật khẩu sai. Kiểm tra lại hostname bằng Connect; nếu direct host cần IPv6 mà môi trường không hỗ trợ, dùng **Session pooler** và đúng username/port của project. Không tự chuyển sang transaction pooler 6543 hoặc đoán hostname.
+Kiểm tra 26/12: DB_HOST cũ không phân giải; host trong SPRING_DATASOURCE_URL phân giải IPv4. Script JDBC dùng URL thực tế chỉ SELECT bị SQLSTATE 08001/SocketException trong môi trường công cụ. Chưa xác minh được mật khẩu/quyền/TLS. Đây không còn chỉ là lỗi DNS của endpoint đang ưu tiên. Lấy lại thông số chính xác từ Connect; không đoán hostname hoặc tắt SSL để xử lý. Nếu direct cần IPv6 nhưng runtime không hỗ trợ, chọn Session pooler với đúng port/username của project. Không tự đổi sang transaction pooler 6543.
 
 ## 4. Kiểm tra JDBC thủ công
 
@@ -72,16 +66,7 @@ Script đọc .env và biến môi trường với cùng quy tắc như cấu h�
 
 Lỗi build trong hdv-maymac-deploy.log và cách deploy lại: [GUIDES-004](GUIDES-004-RENDER-BUILD-TROUBLESHOOTING.md).
 
-Repository đích đã cấu hình origin. .env, .env.*, logs và target bị ignore; .env.example chỉ chứa placeholder. Nếu push bị chặn, chạy ở máy có kết nối GitHub:
-
-~~~powershell
-git status
-git add .
-git commit -m "Prepare Render deployment and database reset"
-git push -u origin main
-~~~
-
-Phiên agent hiện không ghi được .git/index.lock nên chưa tạo commit; kết nối Git HTTPS cũng bị lỗi. Thực hiện các lệnh trên trong môi trường máy của bạn hoặc kết nối plugin GitHub có quyền ghi. Nếu Git yêu cầu tên tác giả, đặt git config user.name theo tài khoản của bạn; email đã có cấu hình. Nếu đã có commit cục bộ thì chỉ cần push. Nếu remote đã có lịch sử khác, fetch và hợp nhất có kiểm tra trước; không force push hay ghi đè lịch sử remote.
+Repository đích đã cấu hình origin; workflow Git hiện hành và working directory chính xác ở mục10. .env/logs/target phải được loại khỏi commit, không force push hoặc đổi quyền .git để né hạn chế công cụ.
 
 Render:
 
@@ -91,10 +76,10 @@ Render:
 4. Đặt SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=5 nếu dùng pool nhỏ. Render cấp PORT, Java đọc PORT và mặc định 8080.
 5. Không upload file .env. Không chạy delete-database.sql/seed tự động trong build.
 6. Deploy. Docker build chạy mvn clean verify; runtime chạy JAR Java 17, Hibernate ddl-auto=validate. Đọc log JDBC/validate, không đổi sang create/update để lách lỗi.
-7. Chưa có health endpoint công khai riêng; không cấu hình URL đăng nhập/401 làm health check thành công.
-8. Lấy URL Render và hoàn thiện/kiểm thử các endpoint trong SPECIFICATIONS-003 trước khi nối frontend.
+7. Health Check Path: /api/v1/health. Chỉ 200 khi DB SELECT thành công; 503 khi lỗi. Không có diagnostic endpoint công khai/secret.
+8. URL được chủ dự án cung cấp: https://maymac.onrender.com. Chưa xác minh bản triển khai/health; chỉ điền https://maymac.onrender.com/api/v1 vào frontend sau khi health, login/session/logout và quyền đã được kiểm thử thực tế.
 
-CORS cần allow credentials và đúng origin https://kquoc-project.free.je. Với session cross-site, cookie HttpOnly/Secure/SameSite=None và CSRF phải triển khai server; kiểm thử trình duyệt chặn cookie bên thứ ba trước vận hành.
+Đặt APP_ALLOWED_ORIGINS đúng origin, không bật profile local trên Render. CORS đã triển khai allow credentials và đúng origin https://kquoc-project.free.je. Với session cross-site, cookie HttpOnly/Secure/SameSite=None và CSRF phải triển khai server; kiểm thử trình duyệt chặn cookie bên thứ ba trước vận hành.
 
 ## 6. Upload frontend
 
@@ -106,7 +91,7 @@ Sau khi API tương thích đã hoạt động:
 4. Xóa riêng htdocs/maymac/mock/ cũ; upload đè không tự xóa file. Giữ nguyên các web khác trong htdocs.
 5. Không đưa .env, SQL, backend, docs, logs, target hoặc .git vào hosting PHP.
 6. Kiểm tra /maymac/login.php, asset và điều hướng vẫn có tiền tố /maymac; mock/data.json phải 403/404.
-7. Kiểm thử API/DB và sáu vai trò trước nghiệm thu. Hiện chưa có tài khoản website mặc định; role DB không dùng để đăng nhập web.
+7. Kiểm thử API/DB và sáu vai trò trước nghiệm thu. Schema không có tài khoản website mặc định; seed.sql bổ sung 6 tài khoản kiểm thử khi được nạp riêng. API xác thực hiện đã triển khai trong mã, nhưng cần deploy đúng bản trước khi đăng nhập; role DB không dùng để đăng nhập web.
 
 ## 7. Tài liệu tham khảo
 
@@ -115,3 +100,93 @@ Sau khi API tương thích đã hoạt động:
 [Render Docker](https://render.com/docs/docker).
 
 Phiên này không truy cập được tài liệu web, GitHub hoặc hostname DB từ môi trường hiện tại. Giá trị kết nối thực phải lấy từ project của bạn. Chưa chạy script xóa, chưa deploy Render.
+
+## 8. Kiểm tra sau deploy và điều kiện dừng
+
+1. Build Docker Java 17 phải chạy mvn clean verify; log test mặc định không thay kết quả PostgreSQL tích hợp có flag. Nếu build bị thiếu tài nguyên test, Dockerfile hiện copy cả scripts/ và supabase/.
+2. Render log phải báo API khởi động, Hibernate validate đúng schema; health 200. Không đổi ddl-auto sang create/update để lách migration.
+3. Từ origin InfinityFree: GET /auth/csrf, POST login với X-CSRF-TOKEN, GET session, POST logout. Xem Network xác nhận JSESSIONID Secure/HttpOnly/SameSite=None được gửi lại; CORS exact origin/credentials/header. Sai mật khẩu 401, thiếu CSRF 403, logout mất quyền.
+4. Kiểm thử trực tiếp API sáu vai trò: ngoài chuyền/phiếu người khác bị chặn; tài khoản khóa không vào được; If-Match cũ 409. Không chỉ nhìn nút ẩn.
+5. Làm kịch bản công → sản lượng → KCS → đơn → khóa → tính → chốt → phiếu cá nhân trên project kiểm thử. T4 Hỗ trợ/KCS đang hoãn nên chưa có nghiệm thu đủ bốn nhóm.
+6. Supabase: xác minh 21 bảng bật RLS, anon/authenticated không được SELECT payroll, không có policy mở; backend login role giới hạn. Không đưa service_role hay DB password vào frontend.
+7. Nếu trình duyệt chặn cookie bên thứ ba, lưu bằng chứng không chứa cookie/token; không tắt CSRF/Secure và không tự chuyển sang localStorage. Báo chủ dự án để chọn phương án domain/xác thực nhỏ nhất.
+
+Không chạy delete/seed/upgrade lên live, kể cả thủ công hay build/startup theo D18. Chưa có quyền Render/Supabase/InfinityFree trong phiên nên deploy và hosted E2E còn BLOCKED; URL được cung cấp không phải bằng chứng tích hợp thành công. Các kiểm tra trình duyệt/cookie phải thực hiện sau khi công cụ truy cập hoạt động hoặc chủ dự án làm thủ công.
+
+Trước vận hành phải xác minh chứng thư/hostname TLS theo cấu hình Connect thực tế. Nếu dùng verify-full, cấp CA đúng cho driver qua cấu hình JDBC riêng; không đổi xuống require/disable để né lỗi. Phiên này chưa kiểm chứng TLS live, không cam kết require mặc định đã xác thực chứng thư.
+
+## 9. Khắc phục lỗi ảnh đăng nhập
+
+Thông báo Chưa cấu hình URL API HTTPS xuất hiện từ api.js khi API_BASE_URL trống, trước khi gửi login. Không phải bằng chứng mật khẩu sai hoặc tài khoản seed thiếu. Không điền URL để chỉ làm mất cảnh báo. Trước hết xác minh https://maymac.onrender.com/api/v1/health thực sự trả 200 với JSON status UP, sau đó /auth/csrf/session/logout, revision, DB read-only compatibility và browser cookie/CORS. Chỉ khi đạt mới đặt API_BASE_URL=https://maymac.onrender.com/api/v1 trong frontend/config/config.js và upload tệp này vào htdocs/maymac/config/config.js, không đổi prefix /maymac/. Giữ bí mật ngoài frontend.
+
+Nếu health 401/404, kiểm tra Render có đang chạy revision API mới (bản d214d39 trước API chưa đủ) và deploy bản đã review; không sửa CSDL. Nếu 503, kiểm tra DB/TLS/quyền theo catalog, không đổi ddl-auto/create/update. Nếu công cụ không ra Internet thì chủ dự án chạy curl từ terminal có mạng và lưu status/body trong logs/. Đường dẫn health hoặc HTTP200 homepage riêng không chứng minh đủ CORS/session/browser.
+
+## 10. Lệnh thủ công khi công cụ không có quyền Git/mạng/runtime
+
+Working directory bắt buộc:
+
+~~~powershell
+Set-Location -LiteralPath 'D:\.system\documents\School\Xây dựng PM HĐT\Báo cáo Kết thúc môn\maymac-payroll'
+~~~
+
+Git được chủ dự án ủy quyền; công cụ .git chỉ đọc nên không tự commit/push hoặc đổi quyền. Chạy terminal của chủ dự án, review thay đổi đã có (gồm SQL trước đóng băng được giữ nguyên hash và xóa frontend.zip có trước):
+
+~~~powershell
+git status --short
+git diff --check
+git add -A
+git diff --cached --name-only
+git diff --cached --check
+git commit -m "Freeze database baseline and adapt API to existing Supabase schema"
+git push origin main
+git rev-parse HEAD
+~~~
+
+Kiểm tra danh sách staged không có .env, logs/, target/ hoặc secret; không force push. Nếu remote có thay đổi mới, fetch/review/hợp nhất có kiểm tra, không ghi đè lịch sử. Lưu SHA mới và đối chiếu với revision Render thực sự deploy, không dùng d214d39 như revision API mới.
+
+### Java17 và kiểm thử PostgreSQL cô lập
+
+Hiện chủ dự án chưa có JDK17/Docker CLI khả dụng. Cần cài/cấp JDK17 và Maven bằng nguồn chính thức, hoặc cung cấp môi trường Docker. Không đổi Dockerfile sang JDK27 để né bước này. Khi JDK17/Maven đã có, chỉnh JAVA_HOME tới đường dẫn thật, xác nhận java -version in 17. Container maymac-api-test tại localhost:55432 phải chạy; mật khẩu test và role giữ từ bộ test riêng, không dùng .env live.
+
+~~~powershell
+$env:JAVA_HOME='DUONG_DAN_THAT_TOI_JDK17'
+$env:PATH="$env:JAVA_HOME\bin;$env:PATH"
+java -version
+mvn -version
+mvn clean
+New-Item -ItemType Directory -Force target | Out-Null
+Copy-Item logs/postgres-test.env target/postgres-test.env
+mvn -Dmaymac.postgres.tests=true verify *> logs/java17-postgres-verify.log
+~~~
+
+Không clean sau khi copy tệp test vì clean xóa target/. Flag phải chạy cả 13 ca PostgreSQL hiện có (8 API, 4 cấu trúc145 cột, 1 scenario payroll), không chỉ 18 unit test. Schema145 lấy từ Git d214d39 bất biến, cần checkout có lịch sử đó. Test chỉ tạo database mới trên container riêng, không trỏ live hoặc sửa SQL frozen. Không coi package/compile dưới Java27 là Java17 PASS.
+
+### Docker Java17, chỉ nối database test
+
+Nếu đã có Docker CLI/daemon, build từ revision đã review:
+
+~~~powershell
+docker build -t maymac-api:freeze-review . *> logs/docker-java17-build.log
+docker run --rm --entrypoint java maymac-api:freeze-review -version *> logs/docker-java17-version.log
+docker run --name maymac-java17-freeze -p 127.0.0.1:8081:8080 --env-file logs/java17-isolated.env -d maymac-api:freeze-review
+docker logs maymac-java17-freeze *> logs/docker-java17-runtime.log
+curl.exe --silent --show-error --max-time 30 http://127.0.0.1:8081/api/v1/health
+~~~
+
+logs/java17-isolated.env đã được soạn riêng từ mật khẩu test, không in hoặc gửi nó; Git và Docker context loại logs/. Tệp này dùng profile local và host.docker.internal tới container test, tuyệt đối không nhập lên Render. Nếu container tên đó đã tồn tại hoặc cổng bị dùng, kiểm tra trạng thái, không tự xóa/dừng dữ liệu hoặc tiến trình khác. Khi môi trường không hỗ trợ host.docker.internal, cần chọn mạng test đã xác minh, không đổi hostname DB production để thử.
+
+Docker build mặc định chạy Maven verify/unit; các test PostgreSQL không tự chạy trong image build. Kết quả Docker đó không thay thế lệnh Java17 với flag và không chứng minh Supabase live. Runtime dùng payroll_test tham chiếu151 cột; kiểm chứng cấu trúc145 riêng nằm ở bộ Java17 test có flag.
+
+### Render và frontend sau khi runtime đã đạt
+
+1. Render Dashboard: chọn đúng service maymac, deploy SHA mới vừa push, giữ nguyên secret. Dockerfile/root là gốc repository; health path /api/v1/health. Không cấp grant/đổi role hoặc chạy SQL.
+2. Kiểm tra log Java17 startup/Hibernate validate/JDBC/TLS. Với timeout chưa có HTTP, kiểm tra trạng thái service/domain/deploy trên Dashboard; không suy đoán mật khẩu sai hoặc DB cần nâng cấp. Lưu log đã bỏ secrets, SHA và health response.
+3. Từ terminal có mạng, kiểm tra health chỉ đọc:
+
+~~~powershell
+curl.exe --silent --show-error --max-time 90 https://maymac.onrender.com/api/v1/health -o logs/render-health.json -w "%{http_code}" > logs/render-health-status.txt 2> logs/render-health-error.log
+~~~
+
+4. Sau khi có health200/statusUP, đúng SHA, CSRF/auth API hoạt động và catalog live đã review, đặt frontend/config/config.js API_BASE_URL thành https://maymac.onrender.com/api/v1. Upload config này và các frontend đã thay đổi theo git diff vào htdocs/maymac/ (attendance.php, api.js/main.js/payroll.php/requests.php nếu hosting chưa có bản trước). Không upload SQL/logs/backend/.env và không ảnh hưởng web khác.
+5. Browser thật: theo Network xác minh CSRF trước login, session ID đổi, cookie HttpOnly/Secure/SameSite=None gửi lại giữa hai site, exact-origin CORS/credentials, logout/hết phiên, 6 vai trò và quyền từng bản ghi, đọc phiếu đã chốt. Không dùng Node cookie jar làm bằng chứng browser. Nếu cookie bị chặn, lưu bằng chứng không chứa token/cookie để chủ dự án quyết định domain/auth nhỏ nhất, không hạ bảo vệ.
+6. Không tính/chốt/sửa kỳ live để test. D19 đang khóa tính/chốt vì thiếu nguồn nháp; D15 hoãn T4 và D16 chặn phụ cấp giữa kỳ. Chỉ test ghi trên DB cô lập. Phase07 còn chờ.

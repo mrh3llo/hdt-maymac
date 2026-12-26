@@ -56,7 +56,7 @@ public class PhieuSanLuong {
     @Enumerated(EnumType.STRING)
     private TrangThaiPhieuSanLuong trangThai;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "nguoi_nhap")
     private NhanVien nguoiNhap;
 

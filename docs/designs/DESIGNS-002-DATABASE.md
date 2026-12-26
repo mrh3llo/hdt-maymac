@@ -1,3 +1,72 @@
+# THIẾT KẾ CSDL — POSTGRESQL CÓ HIỆU LỰC
+
+> D18 (26/12/2026): CSDL live đã chốt21 bảng/145 cột; SQL tham chiếu local21 bảng/151 cột giữ nguyên hash, không nâng cấp live. Sáu cột tùy chọn/audit/dấu nguồn và ràng buộc khác biệt được liệt kê chính xác ở REPORTS-010. Phần ERD/artifact151 bên dưới là tham chiếu, không chỉ dẫn sửa DB đã đóng băng.
+
+Cập nhật 26/12/2026. Nguồn DDL chuẩn: supabase/schema.sql (21 bảng). Cài mới trên DB trống; DB đã dùng schema 24–25/12 nâng cấp một lần bằng upgrade-api.sql sau backup. Seed chỉ dành DB kiểm thử trống, không upsert, không bỏ guard. Các thiết kế MySQL/20 bảng/5 vai trò bên dưới nằm trong lịch sử, không dùng làm tiêu chí hiện hành.
+
+## Kiểu và ràng buộc
+
+PostgreSQL UTF-8; tiền NUMERIC/DECIMAL ↔ BigDecimal; ngày DATE, giờ TIME, timestamp giờ nghiệp vụ Việt Nam; identity/sequence thay AUTO_INCREMENT. Enum varchar có CHECK, FK/UNIQUE rõ; nhân viên JOINED với đúng một trong bốn bảng con (trigger kiểm tra). Vai trò tách khỏi nhóm lương: ADMIN, HR, KE_TOAN, TO_TRUONG, KCS, NHAN_VIEN. ADMIN có thể không gắn nhân viên.
+
+Công là nhập thủ công; gio_vao/gio_ra cũ giữ tương thích, không có máy chấm công. UNIQUE nhân viên/ngày/ca và tổng công <=1 do service kiểm tra. KCS đối soát số lượng, phiếu sửa cùng bản ghi. UNIQUE nhân viên/kỳ; deferred trigger đảm bảo đúng 13 mục duy nhất, tổng D11 khớp; trigger cấm đổi snapshot khi đã chốt. Chính sách chỉ lấy ngày áp dụng <= cuối kỳ; phụ cấp kiểm tra khoảng hiệu lực, chồng lấn/đổi giữa kỳ không tự phân bổ.
+
+## Bổ sung cho API, vẫn 21 bảng
+
+| Bảng/cột | Kiểu / ý nghĩa |
+|---|---|
+| cham_cong.ghi_chu | varchar(255), ghi chú nhập công từ giao diện |
+| ky_luong.nguon_du_lieu | text, dấu nguồn đầu vào để phát hiện thay đổi trước chốt |
+| don_tu.nguoi_duyet_tai_khoan | integer FK tai_khoan, audit cả Admin không gắn nhân viên |
+| phieu_san_luong.nguoi_nhap_tai_khoan / nguoi_kiem_tai_khoan | integer FK tai_khoan; nguồn nhập/kiểm server |
+| lich_su_thay_doi_luong.nguoi_duyet_tai_khoan | integer FK tai_khoan |
+
+nguoi_nhap và người duyệt lịch sử được phép NULL nếu có audit tài khoản; CHECK vẫn yêu cầu ít nhất một actor. Không gán Admin giả vào hồ sơ nhân viên. Bốn cột FK actor có index. _version không thêm cột: DTO dùng xmin của PostgreSQL, không coi đây là audit lâu dài hoặc mã phiên bản di chuyển qua backup.
+
+## ERD hiện hành
+
+~~~mermaid
+erDiagram
+    phong_ban_chuyen ||--o{ nhan_vien : thuoc
+    nhan_vien ||--o| cong_nhan_may_khoan : ke_thua
+    nhan_vien ||--o| cong_nhan_ho_tro_kcs : ke_thua
+    nhan_vien ||--o| to_truong_chuyen : ke_thua
+    nhan_vien ||--o| nv_van_phong_ky_thuat : ke_thua
+    nhan_vien ||--o{ nhan_vien_phu_cap : huong
+    danh_muc_phu_cap ||--o{ nhan_vien_phu_cap : phan_bo
+    nhan_vien ||--o{ lich_su_thay_doi_luong : lich_su
+    tai_khoan o|--o{ lich_su_thay_doi_luong : duyet
+    ma_hang ||--o{ cong_doan_may : gom
+    cong_doan_may ||--o{ phieu_san_luong : san_luong
+    nhan_vien ||--o{ phieu_san_luong : thuc_hien
+    phong_ban_chuyen ||--o{ phieu_san_luong : chuyen
+    tai_khoan o|--o{ phieu_san_luong : nhap_kiem
+    nhan_vien ||--o{ cham_cong : cong
+    ca_lam_viec ||--o{ cham_cong : ca
+    nhan_vien ||--o{ don_tu : gui
+    tai_khoan o|--o{ don_tu : duyet
+    ky_luong ||--o{ phieu_luong : ky
+    nhan_vien ||--o{ phieu_luong : nhan
+    phieu_luong ||--|{ chi_tiet_phieu_luong : muoi_ba_muc
+    ky_luong ||--o| khoa_bang_cong : khoa
+    tai_khoan o|--o{ khoa_bang_cong : nguoi_khoa
+    nhan_vien o|--o| tai_khoan : dang_nhap
+    cau_hinh_chinh_sach {
+        varchar ma_cau_hinh PK
+        numeric gia_tri_tham_so
+        date ngay_ap_dung
+    }
+~~~
+
+Sơ đồ chỉ thể hiện quan hệ chính; CHECK, trường, độ dài và index chi tiết nằm trong schema.sql. Các quan hệ người nhập/người duyệt với nhan_vien vẫn giữ để tương thích dữ liệu cũ.
+
+## Quyền DB và bằng chứng
+
+RLS bật trên 21 bảng, không policy mở anon/authenticated; revoke quyền truy cập browser. Java dùng payroll_backend có quyền bảng/sequence cần thiết, không dùng Data API ở frontend. Role backend là NOSUPERUSER/NOBYPASSRLS, được policy backend_only cho phép CRUD; phải giữ kín vì role này đọc/ghi được dữ liệu nghiệp vụ. Mọi authorization theo người dùng thực hiện ở Java. Cần kiểm chứng lại grants/RLS trên Supabase thật sau deploy, kết quả local không tự chứng minh live an toàn.
+
+Bằng chứng thực thi và kiểm tra import lặp ở TESTING-002; giới hạn T4 Hỗ trợ/KCS theo quyết định D15. Snapshot tháng 11 trong seed là minh họa, không oracle cho engine. Backup/restore và upgrade: GUIDES-003.
+
+## Lịch sử thiết kế nguồn — không dùng để cài đặt hiện tại
+
 # THIẾT KẾ CƠ SỞ DỮ LIỆU CHI TIẾT
 
 > Cập nhật được chủ dự án chốt ngày 24/12/2026: frontend đã upload tại https://kquoc-project.free.je/maymac/; API dùng Render/Docker, CSDL dùng Supabase/PostgreSQL, thay thế định hướng MySQL/InfinityFree cũ. Công thức theo SPECIFICATIONS-001, tổng D11 (T1–T5, T6–T9, K1–K4) và ma trận quyền được chấp thuận cho đồ án. Trạng thái hiện tại xem README và REPORTS-005; nội dung cũ bên dưới được giữ để truy vết, không dùng nhãn mock hoặc MySQL làm cấu hình triển khai mới.

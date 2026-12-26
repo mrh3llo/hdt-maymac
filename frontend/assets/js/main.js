@@ -145,6 +145,7 @@
     };
 
     MM.modalError = function ($modal, message) {
+        $modal.find('#mmModalSave').prop('disabled', false);
         $modal.find('.mm-modal-error').remove();
         $modal.find('.modal-body').prepend('<div class="alert alert-danger mm-modal-error">' + MM.escape(message) + '</div>');
     };
@@ -172,7 +173,7 @@
         $modal.on('hidden.bs.modal', function () { $modal.remove(); });
         if (opts.onOpen) { opts.onOpen($modal); }
         $modal.find('#mmModalSave').on('click', function () {
-            if (opts.onSave) { opts.onSave($modal, function () { $modal.modal('hide'); }); }
+            if (opts.onSave) { $(this).prop('disabled', true); opts.onSave($modal, function () { $modal.modal('hide'); }); }
         });
         return $modal;
     };
@@ -258,7 +259,10 @@
     MM.auth = {
         current: function () { return MM.session || null; },
         login: function (username, password) {
-            return MM.api.request('POST', '/auth/login', { username: username, password: password });
+            return MM.api.request('GET', '/auth/csrf').then(function (token) {
+                MM.session = { csrf_token: token.csrf_token };
+                return MM.api.request('POST', '/auth/login', { username: username, password: password });
+            }).then(function (session) { MM.session = session; return session; });
         },
         logout: function () {
             return MM.api.request('POST', '/auth/logout').then(function () {

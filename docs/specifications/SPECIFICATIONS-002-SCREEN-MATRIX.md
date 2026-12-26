@@ -1,5 +1,7 @@
 # ĐỐI CHIẾU USE-CASE – TRANG – VAI TRÒ – DỮ LIỆU GIẢ LẬP
 
+> Bộ seed PostgreSQL cập nhật 25/12/2026 dùng 6 tài khoản/7 nhân viên; xem GUIDES-005 và REPORTS-008. Các tập mock 16 nhân sự và mock/data.json bên dưới là mô tả lịch sử Phase 02, không phải nguồn dữ liệu frontend hiện tại. Ma trận vai trò vẫn là căn cứ thiết kế đã chốt.
+
 > Cập nhật được chủ dự án chốt ngày 24/12/2026: frontend đã upload tại https://kquoc-project.free.je/maymac/; API dùng Render/Docker, CSDL dùng Supabase/PostgreSQL, thay thế định hướng MySQL/InfinityFree cũ. Công thức theo SPECIFICATIONS-001, tổng D11 (T1–T5, T6–T9, K1–K4) và ma trận quyền được chấp thuận cho đồ án. Trạng thái hiện tại xem README và REPORTS-005; nội dung cũ bên dưới được giữ để truy vết, không dùng nhãn mock hoặc MySQL làm cấu hình triển khai mới.
 
 

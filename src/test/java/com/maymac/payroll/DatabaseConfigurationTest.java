@@ -25,6 +25,7 @@ class DatabaseConfigurationTest {
                     new SystemEnvironmentPropertySource(
                             StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, environment));
             new ConfigDataApplicationContextInitializer().initialize(context);
+            new com.maymac.payroll.security.EnvDatabaseAliases().postProcessEnvironment(context.getEnvironment(),null);
         });
     }
 
@@ -42,6 +43,18 @@ class DatabaseConfigurationTest {
                     assertEquals("payroll_backend", properties.getProperty("spring.datasource.username"));
                     assertEquals("test-only-password", properties.getProperty("spring.datasource.password"));
                 });
+    }
+
+    @Test
+    void readsUppercaseSpringKeysFromLocalEnvFile() throws Exception {
+        Path env=directory.resolve(".env");
+        Files.writeString(env,"SPRING_DATASOURCE_URL=jdbc:postgresql://pooler.example.com/postgres?sslmode=require\n"
+            +"SPRING_DATASOURCE_USERNAME=test_backend\nSPRING_DATASOURCE_PASSWORD=test-only-password\n");
+        runner(Map.of()).withPropertyValues("spring.config.import="+env.toUri()+"[.properties]").run(context->{
+            assertEquals("jdbc:postgresql://pooler.example.com/postgres?sslmode=require",context.getEnvironment().getProperty("spring.datasource.url"));
+            assertEquals("test_backend",context.getEnvironment().getProperty("spring.datasource.username"));
+            assertEquals("test-only-password",context.getEnvironment().getProperty("spring.datasource.password"));
+        });
     }
 
     @Test

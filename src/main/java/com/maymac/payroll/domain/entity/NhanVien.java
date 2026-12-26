@@ -278,12 +278,17 @@ public abstract class NhanVien {
     }
 
     protected Optional<NhanVienPhuCap> timPhuCap(KyLuongContext ctx, String maPhuCap) {
-        return phuCaps.stream()
-                .filter(p -> p.getTrangThai() == TrangThaiPhuCap.DANG_HUONG)
+        var matches = phuCaps.stream()
+                .filter(p -> p.getTrangThai() != TrangThaiPhuCap.TAM_DUNG)
                 .filter(p -> maPhuCap.equals(p.getDanhMucPhuCap().getMaPhuCap()))
                 .filter(p -> p.getNgayHieuLuc() != null && !p.getNgayHieuLuc().isAfter(ctx.ngayKetThuc()))
                 .filter(p -> p.getNgayHetHan() == null || !p.getNgayHetHan().isBefore(ctx.ngayBatDau()))
-                .findFirst();
+                .toList();
+        if (matches.size() > 1 || matches.stream().anyMatch(p -> p.getNgayHieuLuc().isAfter(ctx.ngayBatDau())
+                || (p.getNgayHetHan() != null && p.getNgayHetHan().isBefore(ctx.ngayKetThuc())))) {
+            throw new IllegalStateException("Phụ cấp đổi giữa kỳ cần quy tắc phân bổ được duyệt; chưa tính tự động.");
+        }
+        return matches.stream().findFirst();
     }
 
     protected int soNamCongTac(KyLuongContext ctx) {

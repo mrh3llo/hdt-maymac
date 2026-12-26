@@ -32,6 +32,7 @@ window.MM_PAGE = function (MM) {
     var isManager = session.vai_tro === 'ADMIN' || session.vai_tro === 'HR';
     var myLine = session.vai_tro === 'TO_TRUONG' ? session.ma_don_vi : null;
     var attendance = [];
+    var supportsNotes = false;
     var employees = [];
     var departments = [];
     var shifts = [];
@@ -197,11 +198,12 @@ window.MM_PAGE = function (MM) {
                 }).join('') + '</select>' },
                 { label: 'Số công', input: '<input type="number" min="0" max="1" step="0.5" class="form-control" id="faCong" value="' + (record ? record.so_cong_ghi_nhan : 1) + '">' },
                 { label: 'Giờ OT', input: '<input type="number" min="0" max="8" step="0.5" class="form-control" id="faOt" value="' + (record ? record.so_gio_ot : 0) + '">' },
+                { label: 'Hệ số OT', input: '<select class="form-control" id="faOtFactor">' + MM.options({1.5:'1.5 - Ngày thường',2:'2 - Cuối tuần',3:'3 - Ngày lễ'}, record ? record.he_so_ot : 1.5) + '</select>' },
                 { label: 'Trạng thái', input: '<select class="form-control" id="faStatus">' + MM.options({
                     DU_CONG: 'Đủ công', DI_MUON: 'Đi muộn', NGHI_CO_PHEP: 'Nghỉ có phép',
                     NGHI_KHONG_PHEP: 'Nghỉ không phép', THAI_SAN_VE_SOM: 'Thai sản về sớm'
                 }, record ? record.trang_thai_cong : 'DU_CONG') + '</select>' },
-                { label: 'Ghi chú', input: '<textarea class="form-control" rows="2" id="faNote">' + MM.escape(record ? record.ghi_chu : '') + '</textarea>' }
+                { label: 'Ghi chú', input: supportsNotes ? '<textarea class="form-control" rows="2" id="faNote">' + MM.escape(record ? record.ghi_chu : '') + '</textarea>' : '<p class="form-control-static">CSDL hiện tại chưa hỗ trợ lưu ghi chú công.</p>' }
             ]),
             saveLabel: isEdit ? 'Lưu bản ghi' : 'Ghi công',
             onSave: function ($modal, close) {
@@ -211,11 +213,11 @@ window.MM_PAGE = function (MM) {
                 var cong = Number($('#faCong').val());
                 var ot = Number($('#faOt').val());
                 var status = $('#faStatus').val();
-                var note = $('#faNote').val().trim();
+                var note = supportsNotes ? $('#faNote').val().trim() : '';
                 if (!date || date < p.ngay_bat_dau || date > p.ngay_ket_thuc) { return MM.modalError($modal, 'Ngày phải nằm trong kỳ lương đang chọn.'); }
                 if (!(cong >= 0 && cong <= 1)) { return MM.modalError($modal, 'Số công phải từ 0 đến 1.'); }
                 if (!(ot >= 0 && ot <= 8)) { return MM.modalError($modal, 'Giờ OT phải từ 0 đến 8.'); }
-                if (status !== 'DU_CONG' && status !== 'DI_MUON' && status !== 'THAI_SAN_VE_SOM' && cong > 0 && !note) {
+                if (supportsNotes && status !== 'DU_CONG' && status !== 'DI_MUON' && status !== 'THAI_SAN_VE_SOM' && cong > 0 && !note) {
                     return MM.modalError($modal, 'Vui lòng ghi chú cho trường hợp nghỉ hoặc đi muộn.');
                 }
                 var duplicate = attendance.some(function (a) {
@@ -230,7 +232,7 @@ window.MM_PAGE = function (MM) {
                     ngay_cham_cong: date,
                     so_cong_ghi_nhan: cong,
                     so_gio_ot: ot,
-                    he_so_ot: ot > 0 ? (shift ? shift.he_so_ca : 1.5) : 1.0,
+                    he_so_ot: ot > 0 ? Number($('#faOtFactor').val()) : 1.0,
                     trang_thai_cong: status,
                     ghi_chu: note
                 };
@@ -249,13 +251,14 @@ window.MM_PAGE = function (MM) {
     }
 
     function initialLoad() {
-        return Promise.all([MM.api.get('attendance'), MM.api.get('employees'), MM.api.get('departments'), MM.api.get('shifts'), MM.api.get('payrollPeriods'), MM.api.get('attendanceLocks')]).then(function (result) {
+        return Promise.all([MM.api.get('attendance'), MM.api.get('employees'), MM.api.get('departments'), MM.api.get('shifts'), MM.api.get('payrollPeriods'), MM.api.get('attendanceLocks'), MM.api.get('capabilities')]).then(function (result) {
             attendance = result[0];
             employees = result[1];
             departments = result[2];
             shifts = result[3];
             periods = result[4];
             locks = result[5];
+            supportsNotes = result[6].attendance_notes === true;
             empMap = MM.map(employees, 'ma_nv');
             deptMap = MM.map(departments, 'ma_don_vi');
             fillPeriods();

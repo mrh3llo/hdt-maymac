@@ -20,7 +20,7 @@ public class ChoKCSKiemTraState implements IPhieuSanLuongState {
         phieu.setSoLuongSuaLai(suaLai);
         phieu.setSoLuongHong(hong);
         phieu.setNguoiKiemKcs(nguoiKiem);
-        phieu.setTrangThai(TrangThaiPhieuSanLuong.DA_XAC_NHAN);
+        phieu.setTrangThai(suaLai > 0 ? TrangThaiPhieuSanLuong.TRA_LAI_SUA : TrangThaiPhieuSanLuong.DA_XAC_NHAN);
     }
 
     @Override

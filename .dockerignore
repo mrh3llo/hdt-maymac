@@ -10,3 +10,5 @@ target/
 .DS_Store
 supabase/.temp/
 supabase/.branches/
+
+logs/

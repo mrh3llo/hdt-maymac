@@ -79,6 +79,11 @@
                 <directory>scripts</directory>
                 <includes><include>CheckDatabase.java</include></includes>
             </testResource>
+            <testResource>
+                <directory>supabase</directory>
+                <targetPath>db</targetPath>
+                <includes><include>schema.sql</include><include>seed.sql</include><include>tests/*.sql</include></includes>
+            </testResource>
         </testResources>
         <plugins>
             <plugin>

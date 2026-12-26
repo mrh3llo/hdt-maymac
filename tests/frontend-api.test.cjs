@@ -9,7 +9,7 @@ function client(base, respond) {
     const calls = [];
     const window = { APP_CONFIG: { API_BASE_URL: base }, MM: { session: { csrf_token: 'csrf' } } };
     vm.runInNewContext(source, {
-        window, document: { body: { getAttribute: () => 'profile' } },
+        AbortController, setTimeout, clearTimeout, window, document: { body: { getAttribute: () => 'profile' } },
         fetch: async (url, options) => { calls.push({ url, options }); return respond(); }
     });
     return { api: window.MM_API, calls };
@@ -32,8 +32,17 @@ function client(base, respond) {
     const invalid = client('https://api.example.com/api/v1', () => ({ ok: true, status: 200, text: async () => '<html>error</html>' }));
     await assert.rejects(invalid.api.get('employees'), /không hợp lệ/);
     const offline = client('https://api.example.com/api/v1', () => { throw new Error('offline'); });
-    await assert.rejects(offline.api.get('employees'), /offline/);
+    await assert.rejects(offline.api.get('employees'), /Không kết nối được API/);
 
+    const local = client('http://127.0.0.1:8081/api/v1', () => ({ ok: true, status: 200, text: async () => '{"id":1,"_version":"42"}' }));
+    await local.api.get('accounts', 1);
+    await local.api.put('accounts', 1, { vai_tro: 'HR' });
+    assert.equal(local.calls[1].options.headers['If-Match'], '42');
+    const insecure = client('http://api.example.com/api/v1', () => { throw new Error('must not fetch'); });
+    await assert.rejects(insecure.api.get('employees'));
+    assert.equal(insecure.calls.length, 0);
+    const timed = client('https://api.example.com/api/v1', () => { const e = new Error('timeout'); e.name = 'AbortError'; throw e; });
+    await assert.rejects(timed.api.get('employees'), /phản hồi quá lâu/);
     assert.equal(fs.existsSync(path.join(root, 'frontend/mock/data.json')), false);
     const login = fs.readFileSync(path.join(root,'frontend/login.php'),'utf8');
     assert.doesNotMatch(login, /123456|demoAccounts|account-chip/);

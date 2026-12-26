@@ -61,6 +61,7 @@ public class PayrollService {
         phieuLuongRepository.flush();
 
         Map<String, BigDecimal> thamSo = cauHinhChinhSachRepository.findAll().stream()
+                .filter(c -> !c.getNgayApDung().isAfter(kyLuong.getNgayKetThuc()))
                 .collect(Collectors.toMap(CauHinhChinhSach::getMaCauHinh, CauHinhChinhSach::getGiaTriThamSo));
 
         List<PhieuSanLuong> phieuSanLuong = phieuSanLuongRepository
@@ -73,7 +74,7 @@ public class PayrollService {
 
         List<PhieuLuong> ketQua = new ArrayList<>();
         for (NhanVien nhanVien : nhanVienRepository.findAll()) {
-            if (nhanVien.getTrangThai() == TrangThaiNhanVien.DA_NGHI_VIEC) {
+            if (nhanVien.getTrangThai() == TrangThaiNhanVien.DA_NGHI_VIEC || nhanVien.getNgayVaoLam().isAfter(kyLuong.getNgayKetThuc())) {
                 continue;
             }
             ketQua.add(taoPhieuLuong(maKyLuong, kyLuong, nhanVien, ctx));

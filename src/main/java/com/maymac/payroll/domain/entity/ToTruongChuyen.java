@@ -40,8 +40,9 @@ public class ToTruongChuyen extends NhanVien {
     /** T4 – Hoa hồng trên tổng giá trị gia công đạt của chuyền. */
     @Override
     public BigDecimal tinhT4(KyLuongContext ctx) {
-        return giaTriGiaCong(ctx.phieuCuaDonVi(getDonVi().getMaDonVi()))
-                .multiply(tyLeHoaHongChuyen);
+        return ctx.phieuCuaDonVi(getDonVi().getMaDonVi()).stream()
+                .map(p -> BigDecimal.valueOf(p.getSoLuongDat()).multiply(p.getCongDoanMay().getDonGiaCongDoan()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add).multiply(tyLeHoaHongChuyen);
     }
 
     /** T9 – Chuyên cần cho lao động sản xuất. */

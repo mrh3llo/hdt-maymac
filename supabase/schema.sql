@@ -132,7 +132,9 @@ create table lich_su_thay_doi_luong (
     gia_tri_moi     numeric(15,2) not null,
     ngay_hieu_luc   date          not null,
     ly_do           varchar(255)  not null,
-    nguoi_duyet     varchar(20)   not null references nhan_vien (ma_nv)
+    nguoi_duyet     varchar(20)   references nhan_vien (ma_nv),
+    nguoi_duyet_tai_khoan integer,
+    constraint chk_lstd_actor check (nguoi_duyet is not null or nguoi_duyet_tai_khoan is not null)
 );
 
 -- ----------------------------------------------------------------------------
@@ -178,15 +180,18 @@ create table phieu_san_luong (
     so_luong_hong   int           not null default 0 check (so_luong_hong >= 0),
     trang_thai      varchar(20)   not null default 'MOI_NHAP'
                     check (trang_thai in ('MOI_NHAP', 'CHO_KCS', 'DA_XAC_NHAN', 'TRA_LAI_SUA')),
-    nguoi_nhap      varchar(20)   not null references nhan_vien (ma_nv),
+    nguoi_nhap      varchar(20)   references nhan_vien (ma_nv),
+    nguoi_nhap_tai_khoan integer,
+    nguoi_kiem_tai_khoan integer,
     nguoi_kiem_kcs  varchar(20)   references nhan_vien (ma_nv),
     ghi_chu_kcs     varchar(255),
     -- Đối soát KCS: đạt + sửa lại + hỏng phải bằng đúng số lượng đã nhập
+    constraint chk_psl_nguoi_nhap check (nguoi_nhap is not null or nguoi_nhap_tai_khoan is not null),
     constraint chk_psl_doi_soat_kcs check (
         trang_thai not in ('DA_XAC_NHAN', 'TRA_LAI_SUA')
         or so_luong_dat + so_luong_sua_lai + so_luong_hong = so_luong_nhap
     ),
-    constraint chk_psl_xac_nhan check (trang_thai <> 'DA_XAC_NHAN' or (so_luong_sua_lai = 0 and nguoi_kiem_kcs is not null))
+    constraint chk_psl_xac_nhan check (trang_thai <> 'DA_XAC_NHAN' or (so_luong_sua_lai = 0 and (nguoi_kiem_kcs is not null or nguoi_kiem_tai_khoan is not null)))
 );
 
 create index idx_psl_nv_trang_thai_ngay
@@ -215,6 +220,7 @@ create table cham_cong (
     gio_ra           timestamp,
     so_cong_ghi_nhan numeric(3,2)  not null default 1.00
                      check (so_cong_ghi_nhan between 0 and 1),
+    ghi_chu          varchar(255),
     so_gio_ot        numeric(4,2)  not null default 0 check (so_gio_ot >= 0),
     he_so_ot         numeric(3,2)  not null default 1.50 check (he_so_ot > 0),
     trang_thai_cong  varchar(25)   not null
@@ -239,9 +245,10 @@ create table don_tu (
                  check (trang_thai in ('CHO_DUYET', 'DA_DUYET', 'TU_CHOI', 'DA_HUY')),
     nguoi_duyet  varchar(20)  references nhan_vien (ma_nv),
     ngay_duyet   timestamp,
+    nguoi_duyet_tai_khoan integer,
     constraint chk_dt_thoi_gian check (den_thoi_gian > tu_thoi_gian),
     constraint chk_dt_khong_tu_duyet check (nguoi_duyet is null or nguoi_duyet <> ma_nv),
-    constraint chk_dt_duyet check (trang_thai not in ('DA_DUYET', 'TU_CHOI') or (nguoi_duyet is not null and ngay_duyet is not null))
+    constraint chk_dt_duyet check (trang_thai not in ('DA_DUYET', 'TU_CHOI') or ((nguoi_duyet is not null or nguoi_duyet_tai_khoan is not null) and ngay_duyet is not null))
 );
 
 -- ----------------------------------------------------------------------------
@@ -255,6 +262,7 @@ create table ky_luong (
     nam                int           not null check (nam between 2000 and 2100),
     ngay_bat_dau       date          not null,
     ngay_ket_thuc      date          not null,
+    nguon_du_lieu text,
     so_ngay_cong_chuan numeric(4,2)  not null check (so_ngay_cong_chuan > 0),
     trang_thai         varchar(20)   not null default 'DANG_MO'
                        check (trang_thai in ('DANG_MO', 'CHO_CHOT', 'DA_KHOA')),
@@ -326,6 +334,16 @@ create table tai_khoan (
 );
 
 -- ----------------------------------------------------------------------------
+
+alter table don_tu add constraint fk_dt_actor foreign key(nguoi_duyet_tai_khoan) references tai_khoan(id);
+alter table phieu_san_luong add constraint fk_psl_nhap_actor foreign key(nguoi_nhap_tai_khoan) references tai_khoan(id);
+alter table phieu_san_luong add constraint fk_psl_kcs_actor foreign key(nguoi_kiem_tai_khoan) references tai_khoan(id);
+alter table lich_su_thay_doi_luong add constraint fk_lstd_actor foreign key(nguoi_duyet_tai_khoan) references tai_khoan(id);
+create index idx_dt_actor on don_tu(nguoi_duyet_tai_khoan);
+create index idx_psl_nhap_actor on phieu_san_luong(nguoi_nhap_tai_khoan);
+create index idx_psl_kcs_actor on phieu_san_luong(nguoi_kiem_tai_khoan);
+create index idx_lstd_actor on lich_su_thay_doi_luong(nguoi_duyet_tai_khoan);
+
 -- TRIGGER: chặn tổng đơn giá công đoạn vượt trần ngân sách của mã hàng
 --         (Composite Pattern - ràng buộc toàn vẹn nghiệp vụ)
 -- ----------------------------------------------------------------------------

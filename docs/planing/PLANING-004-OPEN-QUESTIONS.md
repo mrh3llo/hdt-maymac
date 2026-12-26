@@ -1,3 +1,35 @@
+# SỔ QUYẾT ĐỊNH VÀ ĐIỂM CÒN MỞ
+
+Cập nhật 26/12/2026. Phần này có hiệu lực, thay trạng thái Mở/đề xuất cũ trong lịch sử cuối tệp.
+
+| Mã | Quyết định / trạng thái hiện tại |
+|---|---|
+| D01 | ĐÃ CHỐT 24/12: PostgreSQL Supabase, Java Docker Render; không MySQL InfinityFree. Kết nối live vẫn BLOCKED do mạng/quyền triển khai. |
+| D02 | ĐÃ TRIỂN KHAI: JDK 17, Spring Boot 3.3.5, Maven, BCrypt + session + CSRF, cookie HttpOnly/Secure/SameSite=None. Local profile khác cookie chỉ cho HTTP localhost. Cần kiểm chứng trình duyệt cross-site. |
+| D03 | ĐÃ ĐỒNG BỘ: DANG_HUONG, DI_MUON, kỳ DA_KHOA, phiếu DA_CHOT; schema.sql là chuẩn enum. |
+| D04/D11 | ĐÃ CHỐT: 13 mục T1..T9/K1..K4; T1..T5 thu nhập, T6..T9 phụ cấp/thưởng, K1..K4 khấu trừ, net max(0,gross-deductions) theo SPECIFICATIONS-001. |
+| D05 | 21 bảng, bốn lớp JOINED, khóa công và snapshot; thêm actor tài khoản để Admin không cần NV giả. Không thêm phân hệ hợp đồng/quy định mới ngoài đặc tả. |
+| D06 | Công thức đồ án theo tài liệu đã chốt, không chứng nhận pháp lý; ngoại lệ T4 Hỗ trợ/KCS xem D15. TT T4 không nhân hệ số khó (theo công thức được duyệt). |
+| D07 | Kiểm lại trên cùng phiếu, chỉ DA_XAC_NHAN vào lương. Khóa công/nguồn và snapshot chốt không được sửa. MOI_NHAP cũng chặn tính để không bỏ sót đầu vào chưa xử lý; đây là điều kiện thận trọng của API thật, thay quy tắc mock chưa chốt. |
+| D08 | Ma trận sáu vai trò đã duyệt; Java kiểm tra từng tài nguyên/phạm vi. Không tự duyệt đơn; không xem phiếu lương người khác ngoài ADMIN/KT. |
+| D09 | Giữ in trình duyệt; chưa yêu cầu PDF/Excel nâng cao hoặc deadline mới. |
+| D10 | Tái sử dụng src/, pom.xml, Dockerfile, supabase/ tại gốc; không di chuyển/xóa Java hoặc đổi sang PHP nghiệp vụ. |
+| D12/D13 | Nhập công thủ công; sáu vai trò ADMIN/HR/KE_TOAN/TO_TRUONG/KCS/NHAN_VIEN có hiệu lực. |
+| D14 | Giữ docs/planing theo quy ước. |
+| D15 | HOÃN THEO CHỦ DỰ ÁN: T4 HO_TRO_KCS và gán chuyền/định mức để thưởng. Người dùng yêu cầu ghi báo cáo và triển khai phiên sau. Engine trả lỗi rõ, rollback, không shortcut/0. MM-030/038/040 còn mở phần này. |
+| D16 | CHƯA ĐỦ QUY TẮC: phụ cấp đổi hiệu lực giữa tháng/chồng lấn; hiện từ chối tính thay vì tự prorate. Cần chủ dự án chốt nếu dùng dữ liệu kiểu này. |
+| D19 | BLOCKED trên live: thiếu ky_luong.nguon_du_lieu để lưu dấu nguồn nháp bền vững; không tính/chốt hoặc bỏ kiểm tra. Audit nhập/duyệt/lịch sử lương yêu cầu actor NV khi không có cột tài khoản; Admin không NV bị chặn. Cần quyết định thiết kế/vận hành không đổi schema. |
+| D18 | ĐÃ CHỐT: đóng băng CSDL hiện tại; SQL local được hash nguyên trạng, live chỉ catalog read-only. Không migration/upgrade/reset/grant; khác biệt phải BLOCKED hoặc thích nghi code. |
+| D17 | BLOCKED TRIỂN KHAI: chưa xác minh runtime https://maymac.onrender.com hoặc website /maymac/; công cụ browser host không hoạt động. Không điền URL production chỉ vì được cung cấp. |
+
+.env riêng giữ nguyên. Hỗ trợ DB_* lẫn SPRING_DATASOURCE_* trong file/biến môi trường; host URL ưu tiên thực tế phân giải IPv4, DB_HOST cũ không phân giải. JDBC công cụ lỗi SocketException/EACCES, nhưng catalog/functions read-only từ terminal chủ dự án đã thành công. Live145 cột khác local151; quyền/RLS/function đã đối chiếu, TLS/project Dashboard và runtime Render chưa xác minh độc lập. Không hạ TLS, đoán host hoặc reset DB.
+
+## Quyết định mới — đóng băng CSDL (26/12/2026)
+
+Chủ dự án chốt CSDL hiện tại. Không sửa bảng/cột/kiểu/khóa/index/ràng buộc/trigger/function/RLS/policy/quyền DB; không tạo migration, không đổi role/grant để né lỗi. Không sửa hoặc chạy schema.sql, seed.sql, upgrade-api.sql lên live, không reset/truncate/reseed/ghi đè dữ liệu. SQL hiện có là artifact tham chiếu đóng băng; hash ở REPORTS-010. Chỉ kiểm tra live bằng transaction read-only/catalog; nghiệp vụ bình thường đã được ủy quyền vẫn cho phép, snapshot chốt giữ bất biến. ORM chỉ validate, không create/update. Test ghi chỉ ở database cô lập dùng schema đóng băng. Nếu code cần đối tượng/schema chưa có: BLOCKED, nêu khác biệt và thích nghi code khi đủ an toàn; không tự thay DB. Quyết định này thay mọi hướng dẫn nâng cấp/reset/grant trước đây. Phase 07 chưa được bắt đầu.
+
+## Lịch sử đề xuất và quyết định trước — chỉ để truy vết
+
 # ĐIỂM CHƯA THỐNG NHẤT & PHƯƠNG ÁN ĐỀ XUẤT
 
 > Cập nhật được chủ dự án chốt ngày 24/12/2026: frontend đã upload tại https://kquoc-project.free.je/maymac/; API dùng Render/Docker, CSDL dùng Supabase/PostgreSQL, thay thế định hướng MySQL/InfinityFree cũ. Công thức theo SPECIFICATIONS-001, tổng D11 (T1–T5, T6–T9, K1–K4) và ma trận quyền được chấp thuận cho đồ án. Trạng thái hiện tại xem README và REPORTS-005; nội dung cũ bên dưới được giữ để truy vết, không dùng nhãn mock hoặc MySQL làm cấu hình triển khai mới.

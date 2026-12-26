@@ -1,5 +1,7 @@
 # ĐẶC TẢ CÔNG THỨC TÍNH LƯƠNG ĐA HÌNH & PHIẾU LƯƠNG ĐỒNG NHẤT
 
+> Cập nhật triển khai 26/12/2026: công thức đồ án và D11 đã được chủ dự án chốt. Riêng T4 HO_TRO_KCS/cách gán chuyền được chủ dự án yêu cầu hoãn sang phiên sau (D15); Java phải báo lỗi và rollback, không coi shortcut là lương đã duyệt. Phụ cấp thay đổi giữa kỳ chưa có quy tắc phân bổ (D16), hiện chặn tính. Bằng chứng số độc lập xem TESTING-002.
+
 > Cập nhật được chủ dự án chốt ngày 24/12/2026: frontend đã upload tại https://kquoc-project.free.je/maymac/; API dùng Render/Docker, CSDL dùng Supabase/PostgreSQL, thay thế định hướng MySQL/InfinityFree cũ. Công thức theo SPECIFICATIONS-001, tổng D11 (T1–T5, T6–T9, K1–K4) và ma trận quyền được chấp thuận cho đồ án. Trạng thái hiện tại xem README và REPORTS-005; nội dung cũ bên dưới được giữ để truy vết, không dùng nhãn mock hoặc MySQL làm cấu hình triển khai mới.
 
 

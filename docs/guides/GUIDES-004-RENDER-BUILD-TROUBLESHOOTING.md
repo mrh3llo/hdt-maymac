@@ -54,4 +54,8 @@ Sau khi commit được push lên GitHub:
 4. Sau build, kiểm tra log runtime kết nối JDBC và Hibernate validate. Khi đó mới xử lý lỗi mạng/credential/schema nếu có; không đổi ddl-auto sang create/update.
 5. Giữ frontend ở htdocs/maymac/, API URL trỏ Render/api/v1; bản sửa này không thay đường dẫn hosting PHP.
 
-Môi trường agent hiện chưa có Docker daemon để chạy image. Kết quả Maven và giới hạn kiểm chứng được ghi trong REPORTS-007; chưa coi deploy thành công trước khi xác minh Render runtime.
+Cập nhật 26/12: Docker Desktop chạy nhưng danh tính công cụ bị từ chối pipe Docker; PostgreSQL container được chủ dự án khởi động thủ công. Chưa build/run image Java 17 bằng Docker trong phiên. Kết quả Maven và giới hạn kiểm chứng được ghi trong REPORTS-007; chưa coi deploy thành công trước khi xác minh Render runtime.
+
+## Bản API thật 26/12/2026
+
+Dockerfile đã copy scripts/ và supabase/ để có tài nguyên kiểm thử, vẫn mvn clean verify, không bỏ test để lách build. Bộ test PostgreSQL cần flag maymac.postgres.tests=true và container riêng, không chạy lên DB live trong image build. Health mới /api/v1/health kiểm tra SELECT 1; 401/403 trang login không phải health thành công. Không nâng cấp schema theo D18; đối chiếu catalog chỉ đọc, sửa ứng dụng nếu tương thích hoặc BLOCKED, không đổi Hibernate sang create/update. Hướng dẫn chuẩn và giới hạn cookie: GUIDES-003.

@@ -5,6 +5,7 @@ COPY pom.xml .
 RUN mvn -B dependency:go-offline
 COPY src ./src
 COPY scripts ./scripts
+COPY supabase ./supabase
 RUN mvn -B clean verify
 
 # Giai đoạn 2: Chạy ứng dụng trên môi trường JRE nhẹ

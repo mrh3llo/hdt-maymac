@@ -33,20 +33,16 @@ public class CongNhanHoTroKCS extends NhanVien {
         return donGiaNgayCong;
     }
 
-    /**
-     * T4 – Thưởng năng suất chuyền.
-     * shortcut: tính theo % lương thời gian của tháng, chưa nhân tỷ lệ hoàn thành định mức
-     * của chuyền (cần dữ liệu thành phẩm cuối chuyền); nâng cấp khi dashboard có số liệu đó.
-     */
+    /** T4 hoãn theo quyết định chủ dự án; không dùng shortcut làm kết quả lương. */
     @Override
     public BigDecimal tinhT4(KyLuongContext ctx) {
-        return donGiaNgayCong.multiply(tongNgayCong(ctx)).multiply(ctx.tyLeThuongNangSuat());
+        throw new IllegalStateException("T4 Hỗ trợ/KCS đang hoãn; chưa thể tính/chốt lương cho nhóm này.");
     }
 
     /** T9 – Phụ cấp độc hại (tổ Cắt/Ủi) + chuyên cần. */
     @Override
     public BigDecimal tinhT9(KyLuongContext ctx) {
-        BigDecimal docHai = phuCapDocHai == null ? BigDecimal.ZERO : phuCapDocHai;
+        BigDecimal docHai = (vaiTroHoTro == VaiTroHoTro.TO_CAT || vaiTroHoTro == VaiTroHoTro.TO_UI) && phuCapDocHai != null ? phuCapDocHai : BigDecimal.ZERO;
         return docHai.add(duDieuKienChuyenCan(ctx) ? ctx.thuongChuyenCan() : BigDecimal.ZERO);
     }
 

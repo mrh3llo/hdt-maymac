@@ -149,7 +149,7 @@ window.MM_PAGE = function (MM) {
         if (existing.length && !window.confirm('Kỳ này đã có bản nháp. Tính lại sẽ ghi đè toàn bộ phiếu nháp. Tiếp tục?')) { return; }
 
         $('#calcPayroll').prop('disabled', true);
-        MM.api.request('POST', '/payrollPeriods/' + encodeURIComponent(p.ma_ky_luong) + '/calculate')
+        MM.api.request('POST', '/payrollPeriods/' + encodeURIComponent(p.ma_ky_luong) + '/calculate', { confirm: existing.length > 0 })
             .then(function () { MM.flash('Đã tính lương và lưu bản nháp.'); return reload(); })
             .catch(function (error) { MM.flash(error.message, 'danger'); })
             .finally(render);

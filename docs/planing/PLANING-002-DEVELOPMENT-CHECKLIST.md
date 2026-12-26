@@ -1,30 +1,10 @@
 # MAYMAC — CHECKLIST TRIỂN KHAI DỰ ÁN
 
-> Cập nhật được chủ dự án chốt ngày 24/12/2026: frontend đã upload tại https://kquoc-project.free.je/maymac/; API dùng Render/Docker, CSDL dùng Supabase/PostgreSQL, thay thế định hướng MySQL/InfinityFree cũ. Công thức theo SPECIFICATIONS-001, tổng D11 (T1–T5, T6–T9, K1–K4) và ma trận quyền được chấp thuận cho đồ án. Trạng thái hiện tại xem README và REPORTS-005; nội dung cũ bên dưới được giữ để truy vết, không dùng nhãn mock hoặc MySQL làm cấu hình triển khai mới.
+> **D18 — ĐÓNG BĂNG CSDL 26/12/2026:** giữ nguyên SQL artifacts và DB hiện tại; chỉ đọc catalog live, không upgrade/reset/seed/grant/migration. MM-041 phải so sánh live với baseline đã hash, không giả định giống DB local. Nếu thiếu đối tượng thì BLOCKED hoặc sửa ứng dụng tương thích mà không đổi DB. Kết quả mới xem REPORTS-010. Các PASS nâng cấp trước đây là lịch sử kiểm thử local, không cho phép nâng cấp live.
 
-> Cập nhật cấu hình triển khai: REPORTS-006 ghi nhận hỗ trợ DB_* trong .env, script xóa MayMac thủ công, JDBC hiện bị ENOTFOUND ở DB_HOST; GitHub chưa push do quyền .git và kết nối HTTPS.
+Cập nhật 26/12/2026: **36/48 checkbox PASS (28 lịch sử mock + 8 local thật); 5 BLOCKED, 3 IN_PROGRESS, 4 PENDING.** Giữ nguyên 28 checkbox lịch sử mock MM-001–027/029; không coi đó là nghiệm thu hệ thống thật. Bằng chứng hiện tại: REPORTS-010 (31 test, hai cấu trúc 151/145 cột); REPORTS-009/TESTING-002 giữ lịch sử trước đóng băng. Trạng thái PASS cần test thực tế; IN_PROGRESS chưa đủ tiêu chí, BLOCKED ghi đúng quyền/công thức thiếu, PENDING chưa bắt đầu.
 
-> MM-028: đã upload theo xác nhận của chủ dự án; không còn BLOCKED vì thiếu quyền. Chờ kiểm chứng HTTPS/smoke test bản mới nên chưa đánh dấu hoàn thành toàn bộ. MM-032: đã soạn schema PostgreSQL, chờ chạy trên Supabase. MM-034–044: chưa nghiệm thu API/tích hợp.
-
-
-- Đề tài: Hệ thống quản lý nhân sự và tính lương cho công ty may mặc.
-- Học phần: Xây dựng Phần mềm Hướng đối tượng.
-- Phiên bản kế hoạch: 1.0 — 09/12/2026.
-- Trạng thái 24/12/2026: đã có frontend và chủ dự án xác nhận upload; chốt Render/Docker + Supabase/PostgreSQL. Đang chuẩn bị schema/cấu hình; chưa nghiệm thu API và tích hợp.
-- Lịch sử 09/12/2026: Phase 00–03 đã hoàn thành và nghiệm thu nội bộ; MM-028 (deploy InfinityFree) **BLOCKED** vì chưa có quyền hosting; Phase 04–07 chưa triển khai.
-- Quy tắc đi kèm: `PLANING-003-PROJECT-RULES.md`.
-
-## 1. Mục tiêu và phạm vi
-
-Website PHP thuần, HTML/CSS/JS, Bootstrap 3 và giao diện tiếng Việt; triển khai trên InfinityFree. Java cung cấp RESTful API và là nơi xử lý nghiệp vụ, xác thực, phân quyền, tính lương, truy cập PostgreSQL. Định hướng backend: Spring Boot, Maven, Render; xác nhận phiên bản và hạ tầng trước khi thực hiện. CSDL PostgreSQL, quản trị bằng Supabase Dashboard theo quyết định ngày 24/12/2026. Chấm công nhập thủ công. Sáu vai trò: ADMIN, HR, KE_TOAN, TO_TRUONG, KCS, NHAN_VIEN. Bốn nhóm tính lương và 13 khoản mục theo đặc tả gốc được giữ lại.
-
-Nguồn đối chiếu: `Thiết kế sơ đồ Use-case.md`, `Đặc tả Công thức Tính lương.md`, `Thiết kế CSDL.md`, `Roadmap Triển khai.md`. Giữ nguyên bản gốc khi phân loại; cập nhật có ghi nhận thay đổi. Roadmap cũ là đề xuất, không dùng để khởi tạo Thymeleaf hoặc Bootstrap 5; PostgreSQL đã được chốt ngày 24/12/2026.
-
-## 2. Cách sử dụng checklist
-
-- `[ ]` chưa hoàn thành, `[x]` hoàn thành có minh chứng. Ghi trạng thái IN_PROGRESS hoặc BLOCKED bằng ghi chú nếu cần. Mỗi ID là cố định, không tái sử dụng.
-- Hoàn thành từng giai đoạn theo tiêu chí nghiệm thu; ghi báo cáo, kết quả kiểm thử và vướng mắc trong `docs/`. Không đánh dấu đạt khi chỉ mới viết mã hoặc chưa kiểm tra.
-- Đợt triển khai đầu chỉ thực hiện Phase 00–03. Dừng ở mốc nghiệm thu website để chủ dự án xem xét; chưa tự triển khai Phase 04–07 hoặc mua/đổi hosting.
+Kiến trúc có hiệu lực: frontend PHP/Bootstrap 3/JS ở InfinityFree /maymac/; Java 17/Spring Boot/Docker ở Render; PostgreSQL Supabase. Sáu vai trò, công thủ công, bốn lớp lương, 13 mục. Chủ dự án cho phép làm toàn bộ phần không bị chặn Phase 04–06; không còn yêu cầu duyệt lại mốc Phase 03. Chưa làm Phase 07.
 
 ## Phase 00 — Chuẩn bị dự án
 
@@ -70,40 +50,41 @@ Nguồn đối chiếu: `Thiết kế sơ đồ Use-case.md`, `Đặc tả Công
 - [x] MM-025 Kiểm thử điều hướng, form hợp lệ/không hợp lệ, lọc, thao tác CRUD mô phỏng, trạng thái KCS, duyệt đơn, khóa công, bảng lương/phiếu lương; có thể reset dữ liệu demo.
 - [x] MM-026 Kiểm thử menu và phạm vi hiển thị của 6 vai trò, link trực tiếp trong mock, responsive, Unicode tiếng Việt, định dạng VNĐ, ngày tháng. Ghi rõ đây không phải kiểm thử phân quyền server.
 - [x] MM-027 Kiểm tra PHP syntax, console/network trình duyệt, đường dẫn asset và liên kết trên hosting; chuẩn bị hướng dẫn upload nội dung frontend vào htdocs. Không đưa backend, SQL, log, tài liệu riêng hoặc secret lên htdocs.
-- [ ] MM-028 Deploy website demo qua HTTPS và smoke test. — **IN_PROGRESS (24/12/2026):** chủ dự án xác nhận đã upload thành công tại https://kquoc-project.free.je/maymac/; chờ xác minh HTTPS và smoke test bản cập nhật API. Không còn vướng quyền hosting; hướng dẫn thủ công tại GUIDES-003.
+- [ ] MM-028 HTTPS và smoke test website tích hợp — **BLOCKED**: chủ dự án đã upload /maymac/; chưa xác minh phiên bản live và luồng cookie/API.
 - [x] MM-029 Lập báo cáo giai đoạn, danh sách lỗi, kết quả kiểm thử, URL nếu đã xác minh, các giới hạn mock, hướng dẫn demo; cập nhật README và checklist.
 
-**Mốc dừng 1:** Chủ dự án nghiệm thu giao diện. Phase 00–03 không yêu cầu Java hoặc MySQL hoạt động. Không tự động chuyển sang phase tiếp theo.
+**Mốc lịch sử:** nghiệm thu giao diện mock nội bộ; không chứng minh API/DB thật. Ủy quyền mới đã cho phép Phase 04–06, dừng trước Phase 07.
 
-## Phase 04 — Hoàn thiện thiết kế và CSDL (đã chốt hướng, đang chuẩn bị)
 
-- [ ] MM-030 Đối chiếu toàn bộ 20 bảng, Use-case và công thức; chốt các quyết định mở ở mục 5 với chủ dự án.
-- [ ] MM-031 Cập nhật ERD/từ điển dữ liệu, kiểu MySQL, UTF-8, PK/FK/UNIQUE, ràng buộc chấm công/sản lượng/phiếu lương, mã T1–K4, chính sách hiệu lực và snapshot.
-- [ ] MM-032 Tạo schema.sql và seed theo PostgreSQL/Supabase đã chốt. — **IN_PROGRESS (24/12/2026):** đã có supabase/schema.sql (21 bảng), seed.sql không chứa mẫu, kiểm tra cú pháp SQL/PLpgSQL; chờ nhập mới và chạy supabase/tests/schema-check.sql trên DB kiểm thử. Không coi soạn SQL là bằng chứng Render kết nối thành công.
-- [ ] MM-033 Kiểm thử khóa ngoại, dữ liệu trùng, nhập lại theo hướng dẫn; tài liệu hóa sao lưu/phục hồi trước thay đổi dữ liệu.
+## Phase 04 — Thiết kế và PostgreSQL
 
-**Nghiệm thu:** Schema hợp lệ, dữ liệu demo nhất quán, thử được trên MySQL; các nghiệp vụ chưa đủ đặc tả được chốt hoặc ghi rõ BLOCKED.
+- [ ] MM-030 Đối chiếu 21 bảng/use-case/công thức — **BLOCKED phần còn lại**: T4 Hỗ trợ/KCS và cách gán chuyền hoãn sang phiên sau theo chủ dự án; D15/D16/D19 ghi rõ, không suy diễn công thức.
+- [x] MM-031 ERD/từ điển PostgreSQL, PK/FK/UNIQUE/CHECK, chính sách hiệu lực/snapshot — **PASS local**: schema 21 bảng; DESIGNS-002 hiện hành và DESIGNS-003.
+- [x] MM-032 Schema và seed sáu vai trò — **PASS PostgreSQL cô lập**: thực thi schema.sql, seed.sql, schema-check.sql, seed-check.sql. Supabase live xác minh riêng ở MM-041/042.
+- [x] MM-033 Ràng buộc, import lặp, upgrade/backup — **PASS local**: nâng cấp schema cũ trên DB mới, seed/check trước-sau, guard chặn seed/upgrade lần hai. GUIDES-003 có backup/restore thủ công; chưa khôi phục bản backup live.
 
-## Phase 05 — Java RESTful API (chờ duyệt)
+**Nghiệm thu local:** PostgreSQL thật, không thay bằng parser/MySQL. Không tự reset/drop database có sẵn. Live và dữ liệu thật chưa nghiệm thu.
 
-- [ ] MM-034 Chốt JDK, Spring Boot, Maven và thư viện; thử kết nối MySQL local. Thiết kế class diagram và hợp đồng API theo giao diện đã nghiệm thu, phiên bản /api/v1 đề xuất.
-- [ ] MM-035 Tạo model NhanVien trừu tượng và 4 lớp con, JPA JOINED hoặc phương án tương đương được duyệt; tách vai trò khỏi nhóm lương; model các bảng nghiệp vụ, DTO, repository và service.
-- [ ] MM-036 Xác thực, mật khẩu hash, phân quyền backend (6 vai trò, theo bản ghi), kiểm tra tài khoản khóa, xử lý lỗi và validation. Chốt cơ chế token/session trước tích hợp; không expose hash hay secret.
-- [ ] MM-037 API tổ chức, nhân sự, tài khoản, phụ cấp và chính sách; API mã hàng, công đoạn, sản lượng, KCS và đơn từ/chấm công thủ công; kiểm soát điều kiện khóa dữ liệu và trạng thái.
-- [ ] MM-038 Payroll Engine: Template Method 13 khoản, đa hình 4 nhóm, Factory, Strategy, State; Observer cảnh báo KCS nếu hữu ích. Dùng BigDecimal, làm tròn theo chính sách đã duyệt; không hard-code chính sách chưa xác minh. Chỉ tính khi đủ dữ liệu, không nhân đôi phiếu; ghi bản nháp và 13 dòng trong giao dịch, chốt snapshot bất biến.
-- [ ] MM-039 API tra cứu cá nhân, bảng lương, phiếu lương, báo cáo; xuất/in PDF hoặc Excel bổ sung nếu được duyệt.
-- [ ] MM-040 Unit test từng công thức đã duyệt, test hỗn hợp 4 nhóm, sai tổng KCS, phiếu chưa nghiệm thu, phụ cấp không hiệu lực, công/OT/đơn chưa duyệt, chạy lặp, khóa kỳ, truy cập trái quyền và lỗi giao dịch; dùng fixture có kết quả kiểm tra độc lập.
+## Phase 05 — Java REST API được ủy quyền
 
-**Nghiệm thu:** Backend chạy local và REST API trả dữ liệu đúng; bộ test đạt các trường hợp bắt buộc; không chấp nhận kết quả công thức chưa xác minh như tính lương thật.
+- [x] MM-034 JDK 17/Spring Boot 3.3.5/Maven, JDBC PostgreSQL, hợp đồng API và sơ đồ lớp — **PASS local**: compiler release 17, JDBC PostgreSQL và hợp đồng/sơ đồ đã đối chiếu; Docker Java 17 runtime xác minh riêng MM-042.
+- [x] MM-035 Model trừu tượng/bốn lớp JOINED, Factory, DTO/repository/service — **PASS local**: tạo/đọc đủ bốn lớp qua DB thật trong bộ 31 test.
+- [x] MM-036 BCrypt/session/CSRF/CORS, sáu vai trò và phạm vi, khóa tài khoản/401/403 — **PASS server local**: 31 test đạt, BCrypt, login/logout, khóa, CSRF/CORS và phạm vi; browser cross-site riêng MM-043/044.
+- [x] MM-037 API tổ chức/nhân sự/tài khoản/phụ cấp/chính sách, hàng/công đoạn/sản lượng/KCS/công/đơn — **PASS local theo phạm vi test**: validation/persistence, KCS/đơn/công/locking và stale request đạt; frontend/browser nghiệm thu riêng MM-043/044.
+- [ ] MM-038 Payroll Engine 13 mục, BigDecimal, draft/recalculate/finalize và immutable snapshot — **BLOCKED phần đủ bốn nhóm**: ba nhóm có scenario dương trên DB test tham chiếu151 cột; HO_TRO_KCS trả lỗi/rollback vì T4 hoãn. Trên live145 cột, toàn bộ tính/chốt bị chặn do thiếu dấu nguồn nháp; không thay bằng RAM hoặc bỏ kiểm tra.
+- [x] MM-039 Tra cứu cá nhân, bảng/phiếu lương, dashboard/báo cáo qua workspace — **PASS API local**: bộ lọc bản ghi/trường và 90 trường hợp quyền workspace đạt. Giữ in trình duyệt; PDF/Excel nâng cao chưa yêu cầu.
+- [ ] MM-040 Kiểm thử công thức/authorization/workflow/concurrency/rollback — **IN_PROGRESS**: 26 test bản hiện tại đạt; chưa có oracle/net dương đủ bốn nhóm vì T4 hoãn. Phiếu fixture tháng 11 không làm oracle.
 
-## Phase 06 — Tích hợp và triển khai (đã chốt hosting, chưa kiểm thử)
+**Nghiệm thu:** Java/DB đã có luồng thật nhưng chỉ đánh dấu đạt theo bằng chứng từng ID. Phần bị hoãn và cookie browser không được gộp thành PASS.
 
-- [ ] MM-041 Xác minh phương án Render/Docker – Supabase/PostgreSQL đã được chủ dự án chốt ngày 24/12/2026. Chờ kết nối JDBC thực tế; không dùng MySQL InfinityFree hoặc PHP proxy.
-- [ ] MM-042 Kiểm tra kết nối JDBC/TLS từ backend tới DB đã được duyệt; cấu hình secret bằng biến môi trường, HTTPS, CORS đúng origin website và xử lý xác thực. Deploy Render chỉ khi có quyền; kiểm tra health và log.
-- [ ] MM-043 Chuyển API client sang API thật theo module; giữ mock độc lập cho demo, không âm thầm fallback từ API lỗi sang mock. Kiểm tra lỗi 401/403, hết phiên, timeout, lỗi server và dữ liệu thực.
-- [ ] MM-044 Kiểm thử end-to-end qua URL website: đăng nhập 6 vai trò, HR/TT nhập công, TT nhập sản lượng, KCS duyệt, kế toán chốt lương, nhân viên xem phiếu cá nhân; kiểm tra tính toàn vẹn DB, không phát sinh dữ liệu trùng.
+## Phase 06 — Tích hợp và triển khai
 
-**Nghiệm thu:** Chỉ báo hoàn thành tích hợp khi đã kiểm thử thực tế qua cả ba tầng; nếu hạ tầng chưa khả thi, ghi giới hạn và không báo hệ thống production hoàn chỉnh.
+- [ ] MM-041 Render–Supabase JDBC/TLS và kiến trúc đã chọn — **BLOCKED live**: đã có catalog/functions live read-only từ terminal chủ dự án: 21 bảng/145 cột, quyền/RLS đã đối chiếu; thiếu 6 cột so local. Java đã thích nghi module đọc/audit NV; ghi chú công, audit Admin không NV và tính/chốt thiếu nguồn nháp còn BLOCKED. Không sửa DB.
+- [ ] MM-042 Docker Java 17, runtime health/DB/log/CORS/HTTPS và deploy Render — **BLOCKED live**: chủ dự án chưa có JDK17/Docker CLI khả dụng; Git metadata công cụ chỉ đọc; Render health timeout 90 giây chưa có HTTP. URL được cung cấp https://maymac.onrender.com chưa phải endpoint đã xác minh.
+- [ ] MM-043 Frontend client API thật /maymac/, lỗi/phiên/CSRF/If-Match — **IN_PROGRESS**: đã nối client, 31 test local và capability ghi chú; bản sửa mới đã parse/lint 15 trang, chưa có HTTP/browser hosted; browser host không hoạt động nên chưa chứng minh DOM/cookie cross-site. API_BASE_URL production giữ trống.
+- [ ] MM-044 E2E công → sản lượng → KCS → đơn → khóa → tính → chốt → cá nhân — **IN_PROGRESS**: kịch bản API+PostgreSQL cô lập ba nhóm; đủ bốn nhóm bị chặn T4. Hosted/browser E2E còn BLOCKED.
+
+**Nghiệm thu:** HTTP/page render, MockMvc và SQL không tự chứng minh website HTTPS tích hợp. Chỉ công bố URL đã xác minh và tách local với hosted.
 
 ## Phase 07 — Nghiệm thu đồ án (chờ duyệt)
 
@@ -114,20 +95,7 @@ Nguồn đối chiếu: `Thiết kế sơ đồ Use-case.md`, `Đặc tả Công
 
 **Nghiệm thu:** Chủ dự án xác nhận các chức năng, kiểm thử và tài liệu; công bố rõ nội dung chưa triển khai.
 
-## 5. Quyết định mở — không tự suy diễn
 
-| Mã | Nội dung | Hướng xử lý / thời điểm |
-|---|---|---|
-| D01 | Render kết nối MySQL InfinityFree | Chưa chốt; giới hạn remote MySQL: https://forum.infinityfree.com/t/connecting-to-mysql-from-an-external-application/49339 ; quyết định trước triển khai cloud |
-| D02 | JDK, Spring Boot, Maven, cơ chế xác thực | Đề xuất Spring Boot + Maven; chốt trước Phase 05 |
-| D03 | Enum khác nhau: HIEU_LUC/DANG_HUONG, DI_TRE/DI_MUON, DA_CHOT/DA_KHOA | Đề xuất giữ DANG_HUONG, DI_MUON; kỳ lương DA_KHOA, phiếu lương DA_CHOT; cập nhật đồng bộ trước tạo schema |
-| D04 | Mã khoản mục, nhóm thu nhập/khấu trừ, phân bổ tổng T5 | Chốt mã T1..T9/K1..K4, hai nhóm và cách cộng tổng; đặc tả công thức và từ điển CSDL không hoàn toàn đồng nhất |
-| D05 | Thông tin người phụ thuộc, mức đóng BH, hợp đồng, hiệu lực phụ cấp/chính sách, chuyển chuyền, khóa công | Bổ sung tối thiểu sau rà soát ERD, không giữ cứng số bảng nếu cần thay đổi |
-| D06 | T3, T4, T5, T6, T8, K1–K4: công thức chưa đủ, đơn giá giờ, OT may khoán, thâm niên, công thực tế và công hưởng lương | Chốt công thức/nguồn/tham số và làm tròn; kiểm tra quy định áp dụng từng kỳ. Không tự phạt tiền đi trễ, tự khấu trừ hỏng hoặc mặc định miễn thuế/BH. Dùng dữ liệu mẫu có nhãn giả định cho UI |
-| D07 | KCS trả sửa, đơn giá thay đổi và dữ liệu kỳ chốt | Chốt cách giữ lịch sử và chống đếm lặp; chỉ phiếu đủ điều kiện mới vào lương |
-| D08 | Quyền HR/TT nhập công, duyệt đơn ngoài chuyền, quyền Admin và tài khoản không gắn nhân viên | Ma trận đề xuất trong quy tắc; xác nhận chi tiết trước API, UI mô phỏng trước |
-| D09 | PDF/Excel và deadline | In trình duyệt trước; chưa chốt yêu cầu xuất tệp nâng cao và ngày nộp |
+## 5. Quyết định và nguồn kiểm chứng
 
-## 6. Nguồn và lưu ý
-
-Đặc tả gốc là cơ sở nghiệp vụ, không phải chứng nhận pháp lý. Bảng minh họa 4 nhân viên trong đặc tả công thức là fixture tham khảo, không được dùng làm chuẩn kiểm thử pháp lý khi chưa xác minh độc lập. Giai đoạn đầu không yêu cầu xây dựng code backend, truy cập tài khoản hosting hay thay đổi dữ liệu thật.
+PLANING-004 là sổ quyết định hiện hành D01–D19, có phần lịch sử riêng. GUIDES-001 hướng dẫn local, GUIDES-003 deploy/backup/upgrade, GUIDES-005 seed. REPORTS-010 ghi kết quả 31 test và metadata live; TESTING-002/REPORTS-009 giữ lịch sử, số lượng và quyền còn thiếu. Công thức theo SPECIFICATIONS-001 đã được chủ dự án chốt cho đồ án; không tuyên bố chứng nhận pháp lý.

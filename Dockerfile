@@ -2,7 +2,7 @@
 FROM maven:3.9.6-eclipse-temurin-17 AS build
 WORKDIR /app
 COPY pom.xml .
-COPY scripts/maven-retry.sh ./scripts/maven-retry.sh
+COPY scripts/maven-retry.sh scripts/maven-settings.xml ./scripts/
 RUN sh scripts/maven-retry.sh dependency:go-offline
 COPY src ./src
 COPY scripts ./scripts

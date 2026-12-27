@@ -1,6 +1,6 @@
 # MayMac — Quản lý nhân sự và tiền lương
 
-> Build Render mới gặp Maven Central HTTP429 trước compile/DB; đã thêm retry có giới hạn, chưa redeploy xác minh. Xem [REPORTS-011](docs/reports/REPORTS-011-MAVEN-CENTRAL-RATE-LIMIT.md) và GUIDES-004. Không cần thay CSDL hoặc dependency để xử lý log này.
+> Build Render vẫn 429 sau 4 lần retry; đã kiểm chứng POM mirror HTTP 200/hash trùng cache và hoàn thiện cấu hình mirror central. Chưa xác minh build/runtime Render. Xem [REPORTS-012](docs/reports/REPORTS-012-MAVEN-CENTRAL-MIRROR.md) và GUIDES-004. CSDL đóng băng giữ nguyên.
 
 > **D18 — Đóng băng CSDL:** SQL hiện có là tham chiếu nguyên trạng; không upgrade/reset/seed/migration/grant lên live. Kiểm tra chỉ đọc và hash baseline ở [REPORTS-010](docs/reports/REPORTS-010-DATABASE-FREEZE-HOSTED-INTEGRATION.md). Thông báo đăng nhập trong ảnh do API_BASE_URL trống, chưa gửi yêu cầu xác thực; chỉ cấu hình sau khi API thật được xác minh.
 

@@ -1,3 +1,35 @@
+# KHẮC PHỤC BUILD RENDER — MAVEN CENTRAL MIRROR
+
+Cập nhật 27/12/2026. Log mới thực tế tên hdt-maymac-deploy.log: bản retry ở commit 0bb149c đã chạy 4 lần, chờ 30/60/120 giây, tổng 336.2 giây nhưng Central vẫn 429. Retry hoạt động đúng; tăng số lần không giải quyết được giới hạn kéo dài. Build chưa tới compile/test/DB.
+
+## Cấu hình có hiệu lực
+
+Dockerfile copy scripts/maven-retry.sh và scripts/maven-settings.xml trước bước prefetch. Maven settings chỉ mirror repository id central qua HTTPS https://maven-central.storage-download.googleapis.com/maven2/; không chứa credential, không mirror toàn bộ repository, không đổi version/dependency/JDK/TLS. Cấu hình có tác dụng cả khi resolve parent POM và plugin/dependency.
+
+Chủ dự án đã tải parent Spring Boot 3.3.5 qua URL mirror, nhận HTTP 200. SHA-256 trùng bản cache hiện có: 4d5c4a18d7704a44ea43fe9c519f1b32986355fdebeb56a8a1733fb7a65fb402. Đây là kiểm chứng một artifact từ terminal chủ dự án, không chứng minh toàn bộ dependency hoặc mạng Render.
+
+Wrapper dùng mirror cho 3 lần đầu, lần 4 dùng Central gốc; chờ 15/30/60 giây, không vô hạn. Chỉ retry429/5xx hoặc timeout/reset/DNS tạm thời khi tải artifact. HTTP 403/404, lỗi certificate/TLS, checksum, cấu hình không rõ, compile và test dừng ngay. Exit code vẫn là lỗi nếu hết giới hạn; không skip test. Log nguồn in Maven: mirror Google hoặc Maven: Central gốc để phân biệt lần thử.
+
+## Kiểm tra trước deploy
+
+~~~sh
+sh tests/maven-retry.test.sh
+~~~
+
+13 kịch bản dùng Maven/sleep giả: hai phase thành công, recover429, hết giới hạn, fallback 503/timeout, lỗi403, TLS, checksum, cấu hình không rõ,404, compile và test. Kiểm đúng nguồn/tham số/delay/exit code. XML đã parse, mirrorOf chỉ central và HTTPS; hash 8 SQL frozen không đổi. Không dùng số31 Java cũ để báo pipeline mới đạt.
+
+## Push và redeploy
+
+1. Phải đưa scripts/maven-settings.xml mới vào Git cùng Dockerfile/script/test/docs. Dùng git add -A, review staged và commit/push ở terminal có quyền; công cụ .git chỉ đọc. Không force push.
+2. Render Manual Deploy → Deploy latest commit, đối chiếu SHA mới. Docker log phải có COPY scripts/maven-retry.sh scripts/maven-settings.xml ./scripts/ và dòng Maven: mirror Google. Nếu chỉ thấy bản retry Central cũ, kiểm tra commit/branch/root directory.
+3. Giữ cache; không clear cache hoặc deploy liên tục khi Central còn giới hạn. Theo dõi source id google-maven-central nếu có lỗi download. Nếu mirror chưa có artifact404 hoặc lỗi certificate/checksum, wrapper dừng để chẩn đoán; không hạ TLS hoặc tự đổi version.
+4. Khi tải xong, clean verify vẫn phải compile/test/package trên Java17 và build image. Sau đó kiểm tra runtime/Hibernate validate/JDBC/TLS và /api/v1/health. Docker build mặc định không chạy 13 ca PostgreSQL có flag; không gộp unit tests thành hosted E2E.
+5. Không sửa DB/SQL/role để xử lý lỗi build. D18/D19 vẫn có hiệu lực; API_BASE_URL chỉ đặt sau khi endpoint thực sự được xác minh.
+
+Chi tiết kiểm chứng và giới hạn: REPORTS-012. Chưa build/redeploy thật từ công cụ; mirror có thể có giới hạn hoặc độ trễ đồng bộ khác theo mạng Render.
+
+## Lịch sử bản retry trước mirror — không dùng làm cấu hình hiện hành
+
 # KHẮC PHỤC LỖI BUILD RENDER
 
 Cập nhật 26/12/2026. Log mới hdv-maymac-deploy.log dừng ở dependency:go-offline: Maven Central trả HTTP 429 khi tải spring-boot-starter-parent:3.3.5. Chưa biên dịch, chạy test hoặc kết nối PostgreSQL. Thông báo parent.relativePath không trỏ local POM là phần chẩn đoán kèm theo, không phải lý do đổi parent/version.
@@ -18,7 +50,7 @@ Bảy kịch bản gồm hai phase Maven, phục hồi sau429, hết giới hạ
 
 1. Commit/push Dockerfile, .gitattributes, scripts/maven-retry.sh, test và tài liệu từ working tree đã review. Không force push. Môi trường công cụ .git chỉ đọc, nên bước này chạy ở terminal chủ dự án nếu chưa có quyền ghi.
 2. Render chọn Manual Deploy → Deploy latest commit, kiểm tra đúng SHA. Log phải có COPY scripts/maven-retry.sh và RUN sh scripts/maven-retry.sh dependency:go-offline; nếu vẫn chỉ RUN mvn -B dependency:go-offline thì đang build bản cũ.
-3. Giữ cache build, không chọn clear cache chỉ để xử lý429: cache trống làm tải lại nhiều dependency. Không chạy nhiều deploy đồng thời/liên tục. Nếu hết 4 lần vẫn429, dừng và đợi giới hạn phía Central hạ xuống trước khi deploy lại; kiểm tra thông tin nhà cung cấp/Retry-After nếu có. Backoff không bảo đảm khắc phục giới hạn kéo dài ở IP build dùng chung.
+3. Giữ cache build, không chọn clear cache chỉ để xử lý429: cache trống làm tải lại nhiều dependency. Không chạy nhiều deploy đồng thời/liên tục. Nếu hết 4 lần vẫn 429, dừng và đợi giới hạn phía Central hạ xuống trước khi deploy lại; kiểm tra thông tin nhà cung cấp/Retry-After nếu có. Backoff không bảo đảm khắc phục giới hạn kéo dài ở IP build dùng chung.
 4. Khi resolve thành công, Maven vẫn phải chạy clean verify và tạo JAR/image trên Java17. Test PostgreSQL cần flag maymac.postgres.tests=true và database cô lập riêng; Docker build mặc định không chứng minh toàn bộ31 test PostgreSQL đã chạy. Không skip test để lách build.
 5. Chỉ sau build mới kiểm tra runtime Java17, Hibernate validate, JDBC/TLS và /api/v1/health. BUILD SUCCESS hoặc homepage200 riêng không chứng minh frontend đã kết nối API/DB. Giữ quy tắc đóng băng D18/D19; không chạy SQL, nâng cấp DB hoặc đổi role/grant khi xử lý lỗi này.
 

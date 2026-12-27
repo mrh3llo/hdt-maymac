@@ -101,3 +101,5 @@ Kiến trúc có hiệu lực: frontend PHP/Bootstrap 3/JS ở InfinityFree /may
 PLANING-004 là sổ quyết định hiện hành D01–D19, có phần lịch sử riêng. GUIDES-001 hướng dẫn local, GUIDES-003 deploy/backup/upgrade, GUIDES-005 seed. REPORTS-010 ghi kết quả 31 test và metadata live; TESTING-002/REPORTS-009 giữ lịch sử, số lượng và quyền còn thiếu. Công thức theo SPECIFICATIONS-001 đã được chủ dự án chốt cho đồ án; không tuyên bố chứng nhận pháp lý.
 
 Cập nhật build 26/12 (REPORTS-011): log mới dừng vì Maven Central429 trước compile/DB. Đã thêm bounded retry và 7 ca shell PASS, chưa build/redeploy Docker thật; MM-042 và tổng 36/48 không thay đổi. D18/D19 giữ nguyên.
+
+Cập nhật 27/12 (REPORTS-012): log hdt-maymac-deploy.log vẫn 429 sau 4 lần retry; đã có POM mirror HTTP 200/hash trùng, cấu hình central-only và 13 test shell PASS. Chưa build/redeploy/runtime thật; MM-042 và tổng 36/48 không thay đổi. Không sửa DB/SQL D18/D19.

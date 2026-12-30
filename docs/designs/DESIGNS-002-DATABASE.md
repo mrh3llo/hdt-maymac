@@ -1,8 +1,14 @@
 # THIẾT KẾ CSDL — POSTGRESQL CÓ HIỆU LỰC
 
+Cập nhật 29/12/2026 — baseline live cuối được ghi nhận 26/12 ở logs/supabase-readonly-catalog.tsv/functions.tsv: 21 bảng/145 cột. Chưa đọc live lại trong phiên này. Artifact local 151 cột (hoặc schema(1).sql được cung cấp) không chứng minh cấu trúc live. Replica test lấy git d214d39:supabase/schema.sql, không chạy SQL lên live. D18 giữ nguyên 8 hash ở REPORTS-010.
+
+Live thiếu cham_cong.ghi_chu, ky_luong.nguon_du_lieu và bốn cột audit tài khoản; ứng dụng nhận diện read-only, không map các cột đó làm bắt buộc. Hibernate validate, không update/create. Payroll D20 dùng bản nháp và tái tính/so sánh, không còn cần dấu nguồn. Actor NV bắt buộc trên live; ghi chú không hỗ trợ bị từ chối. Không có schema/migration/quyền mới.
+
+Phần ERD/artifact giàu cột bên dưới giữ làm tham chiếu thiết kế lịch sử; các cột bổ sung chưa có trên baseline live, không phải hướng dẫn nâng cấp.
+
 > D18 (26/12/2026): CSDL live đã chốt21 bảng/145 cột; SQL tham chiếu local21 bảng/151 cột giữ nguyên hash, không nâng cấp live. Sáu cột tùy chọn/audit/dấu nguồn và ràng buộc khác biệt được liệt kê chính xác ở REPORTS-010. Phần ERD/artifact151 bên dưới là tham chiếu, không chỉ dẫn sửa DB đã đóng băng.
 
-Cập nhật 26/12/2026. Nguồn DDL chuẩn: supabase/schema.sql (21 bảng). Cài mới trên DB trống; DB đã dùng schema 24–25/12 nâng cấp một lần bằng upgrade-api.sql sau backup. Seed chỉ dành DB kiểm thử trống, không upsert, không bỏ guard. Các thiết kế MySQL/20 bảng/5 vai trò bên dưới nằm trong lịch sử, không dùng làm tiêu chí hiện hành.
+Lịch sử trước D18: artifact supabase/schema.sql (21 bảng) từng dùng để cài mới/nâng cấp DB local. Không thực hiện hướng dẫn nâng cấp này trên live đã đóng băng; baseline hiện hành là catalog145 cột nêu trên. Seed chỉ dành DB kiểm thử trống, không upsert, không bỏ guard. Các thiết kế MySQL/20 bảng/5 vai trò bên dưới nằm trong lịch sử, không dùng làm tiêu chí hiện hành.
 
 ## Kiểu và ràng buộc
 
@@ -10,7 +16,7 @@ PostgreSQL UTF-8; tiền NUMERIC/DECIMAL ↔ BigDecimal; ngày DATE, giờ TIME,
 
 Công là nhập thủ công; gio_vao/gio_ra cũ giữ tương thích, không có máy chấm công. UNIQUE nhân viên/ngày/ca và tổng công <=1 do service kiểm tra. KCS đối soát số lượng, phiếu sửa cùng bản ghi. UNIQUE nhân viên/kỳ; deferred trigger đảm bảo đúng 13 mục duy nhất, tổng D11 khớp; trigger cấm đổi snapshot khi đã chốt. Chính sách chỉ lấy ngày áp dụng <= cuối kỳ; phụ cấp kiểm tra khoảng hiệu lực, chồng lấn/đổi giữa kỳ không tự phân bổ.
 
-## Bổ sung cho API, vẫn 21 bảng
+## Lịch sử artifact giàu cột, vẫn 21 bảng — không áp dụng live
 
 | Bảng/cột | Kiểu / ý nghĩa |
 |---|---|

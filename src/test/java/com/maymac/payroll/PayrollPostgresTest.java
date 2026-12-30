@@ -12,10 +12,13 @@ import com.maymac.payroll.domain.enums.MaCauHinh;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest @AutoConfigureMockMvc
+@ActiveProfiles("frozen-payroll-test")
 @EnabledIfSystemProperty(named="maymac.postgres.tests",matches="true")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PayrollPostgresTest extends ApiTestSupport {
-    @DynamicPropertySource static void database(DynamicPropertyRegistry registry)throws Exception{ApiTestSupport.database(registry,false);}
+    @DynamicPropertySource static void database(DynamicPropertyRegistry registry)throws Exception{
+        ApiTestSupport.databaseFrozen(registry,false);
+    }
     @BeforeAll void scenario()throws Exception{
         db.update("insert into phong_ban_chuyen(ma_don_vi,ten_don_vi,loai_don_vi) values ('WF_LINE','Chuyền scenario','CHUYEN_MAY'),('WF_VP','Văn phòng scenario','VAN_PHONG')");
         for(String id:List.of("HR","KT","KCS","TT","CN","HO")){
@@ -84,17 +87,37 @@ class PayrollPostgresTest extends ApiTestSupport {
         assertEquals(0,new java.math.BigDecimal("555000").compareTo(db.queryForObject("select luong_thuc_lanh from phieu_luong where ma_nv='WF_CN'",java.math.BigDecimal.class)));
         success(call(kt,"POST","/api/v1/payrollPeriods/WF_2026_12/calculate",Map.of("confirm",true),null),200);
         assertEquals(5,db.queryForObject("select count(*) from phieu_luong",Integer.class));
+        // Đổi tập đủ điều kiện sau nháp: thêm WF_HO (Hỗ trợ/KCS) đang làm → tính lại có 6 phiếu, T4=0 vì Q=100<D=1000.
         db.update("update nhan_vien set trang_thai='DANG_LAM' where ma_nv='WF_HO'");
-        var blocked=call(kt,"POST","/api/v1/payrollPeriods/WF_2026_12/calculate",Map.of("confirm",true),null);
-        assertEquals(409,blocked.getResponse().getStatus());
-        assertTrue(blocked.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8).contains("T4"));
-        assertEquals(5,db.queryForObject("select count(*) from phieu_luong",Integer.class));
-        assertEquals(65,db.queryForObject("select count(*) from chi_tiet_phieu_luong",Integer.class));
-        db.update("update nhan_vien set trang_thai='DA_NGHI_VIEC' where ma_nv='WF_HO'");
-        var policy=success(call(kt,"GET","/api/v1/policy/PHAT_DI_TRE",null,null),200);
-        success(call(kt,"PUT","/api/v1/policy/PHAT_DI_TRE",Map.of("gia_tri_tham_so",1000),policy.get("_version").asText()),200);
-        assertEquals(409,call(kt,"POST","/api/v1/payrollPeriods/WF_2026_12/close",null,null).getResponse().getStatus());
         success(call(kt,"POST","/api/v1/payrollPeriods/WF_2026_12/calculate",Map.of("confirm",true),null),200);
+        assertEquals(6,db.queryForObject("select count(*) from phieu_luong",Integer.class));
+        assertEquals(78,db.queryForObject("select count(*) from chi_tiet_phieu_luong",Integer.class));
+        assertEquals(0,new java.math.BigDecimal("495000").compareTo(db.queryForObject("select luong_thuc_lanh from phieu_luong where ma_nv='WF_HO'",java.math.BigDecimal.class)));
+        // Trả WF_HO về nghỉ việc: bản nháp 6 phiếu không còn khớp → chốt bị từ chối và bản nháp giữ nguyên.
+        db.update("update nhan_vien set trang_thai='DA_NGHI_VIEC' where ma_nv='WF_HO'");
+        var staleSet=call(kt,"POST","/api/v1/payrollPeriods/WF_2026_12/close",null,null);
+        assertEquals(409,staleSet.getResponse().getStatus());
+        String staleSetBody=staleSet.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(staleSetBody.contains("WF_HO")&&staleSetBody.contains("tính lại"));
+        assertEquals(6,db.queryForObject("select count(*) from phieu_luong where trang_thai='BAN_NHAP'",Integer.class));
+        assertEquals(0,db.queryForObject("select count(*) from phieu_luong where trang_thai='DA_CHOT'",Integer.class));
+        success(call(kt,"POST","/api/v1/payrollPeriods/WF_2026_12/calculate",Map.of("confirm",true),null),200);
+        assertEquals(5,db.queryForObject("select count(*) from phieu_luong",Integer.class));
+        // Đổi chính sách sau nháp làm output khác (K1) → chốt 409, bản nháp không bị âm thầm thay số.
+        var policy=success(call(kt,"GET","/api/v1/policy/TY_LE_BHXH_NLD",null,null),200);
+        success(call(kt,"PUT","/api/v1/policy/TY_LE_BHXH_NLD",Map.of("gia_tri_tham_so",0.12),policy.get("_version").asText()),200);
+        var stalePolicy=call(kt,"POST","/api/v1/payrollPeriods/WF_2026_12/close",null,null);
+        assertEquals(409,stalePolicy.getResponse().getStatus());
+        assertTrue(stalePolicy.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8).contains("K1"));
+        assertEquals(0,new java.math.BigDecimal("105000").compareTo(db.queryForObject("select thanh_tien from chi_tiet_phieu_luong where ma_phieu_luong='WF_2026_12_WF_CN' and ma_khoan_muc='K1'",java.math.BigDecimal.class)));
+        assertEquals(5,db.queryForObject("select count(*) from phieu_luong where trang_thai='BAN_NHAP'",Integer.class));
+        success(call(kt,"POST","/api/v1/payrollPeriods/WF_2026_12/calculate",Map.of("confirm",true),null),200);
+        assertEquals(0,new java.math.BigDecimal("540000").compareTo(db.queryForObject("select luong_thuc_lanh from phieu_luong where ma_nv='WF_CN'",java.math.BigDecimal.class)));
+        // Trả chính sách về giá trị gốc rồi tính lại để kiểm tra oracle và luồng chốt.
+        policy=success(call(kt,"GET","/api/v1/policy/TY_LE_BHXH_NLD",null,null),200);
+        success(call(kt,"PUT","/api/v1/policy/TY_LE_BHXH_NLD",Map.of("gia_tri_tham_so",0.105),policy.get("_version").asText()),200);
+        success(call(kt,"POST","/api/v1/payrollPeriods/WF_2026_12/calculate",Map.of("confirm",true),null),200);
+        assertEquals(0,new java.math.BigDecimal("555000").compareTo(db.queryForObject("select luong_thuc_lanh from phieu_luong where ma_nv='WF_CN'",java.math.BigDecimal.class)));
         workers=Executors.newFixedThreadPool(2);
         try{
             var one=workers.submit(()->call(kt,"POST","/api/v1/payrollPeriods/WF_2026_12/close",null,null).getResponse().getStatus());

@@ -2,7 +2,7 @@
 window.APP_CONFIG = {
     // Điền URL Render, ví dụ https://ten-dich-vu.onrender.com/api/v1 (không có dấu / cuối).
     MODE: 'API',
-    API_BASE_URL: 'https://maymac.onrender.com',
+    API_BASE_URL: 'https://maymac.onrender.com/api/v1',
 
     ROLES: {
         ADMIN: 'Quản trị hệ thống',

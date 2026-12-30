@@ -11,7 +11,7 @@ Repository đích: https://github.com/mrh3llo/web-hdt-maymac
 - API_BASE_URL trong frontend/config/config.js phải là https://TEN_DICH_VU.onrender.com/api/v1, không thêm /maymac.
 - Origin CORS là https://kquoc-project.free.je, không chứa đường dẫn. Quyền truy cập API vẫn được Java kiểm tra; origin này bao gồm các web khác trên cùng domain, cần giữ các web cùng origin đáng tin cậy.
 
-API xác thực/CRUD/CORS/session đã có mã và kiểm thử PostgreSQL local theo SPECIFICATIONS-003; xem TESTING-002. T4 HO_TRO_KCS đang hoãn. Upload mã hoặc container khởi động chưa chứng minh luồng đăng nhập/nghiệp vụ đã chạy.
+API xác thực/CRUD/CORS/session đã có mã và kiểm thử PostgreSQL local theo SPECIFICATIONS-003; xem TESTING-002. T4 toàn nhà máy có cơ chế nhưng tham số live chưa được duyệt; các giá trị test không được đưa lên Render. Chủ dự án đã xác nhận hosted login. Upload mã hoặc container khởi động chưa chứng minh luồng đăng nhập/nghiệp vụ đã chạy.
 
 ## 2. CSDL đã đóng băng — chỉ kiểm tra tương thích
 
@@ -107,7 +107,7 @@ Phiên này không truy cập được tài liệu web, GitHub hoặc hostname D
 2. Render log phải báo API khởi động, Hibernate validate đúng schema; health 200. Không đổi ddl-auto sang create/update để lách migration.
 3. Từ origin InfinityFree: GET /auth/csrf, POST login với X-CSRF-TOKEN, GET session, POST logout. Xem Network xác nhận JSESSIONID Secure/HttpOnly/SameSite=None được gửi lại; CORS exact origin/credentials/header. Sai mật khẩu 401, thiếu CSRF 403, logout mất quyền.
 4. Kiểm thử trực tiếp API sáu vai trò: ngoài chuyền/phiếu người khác bị chặn; tài khoản khóa không vào được; If-Match cũ 409. Không chỉ nhìn nút ẩn.
-5. Làm kịch bản công → sản lượng → KCS → đơn → khóa → tính → chốt → phiếu cá nhân trên project kiểm thử. T4 Hỗ trợ/KCS đang hoãn nên chưa có nghiệm thu đủ bốn nhóm.
+5. Làm kịch bản công → sản lượng → KCS → đơn → khóa → tính → chốt → phiếu cá nhân trên project kiểm thử. T4 dùng profile test riêng; không đưa tham số giả lập lên live. Kết quả phiên mới ở REPORTS-013.
 6. Supabase: xác minh 21 bảng bật RLS, anon/authenticated không được SELECT payroll, không có policy mở; backend login role giới hạn. Không đưa service_role hay DB password vào frontend.
 7. Nếu trình duyệt chặn cookie bên thứ ba, lưu bằng chứng không chứa cookie/token; không tắt CSRF/Secure và không tự chuyển sang localStorage. Báo chủ dự án để chọn phương án domain/xác thực nhỏ nhất.
 
@@ -134,10 +134,12 @@ Git được chủ dự án ủy quyền; công cụ .git chỉ đọc nên khô
 ~~~powershell
 git status --short
 git diff --check
-git add -A
+git diff -- README.md pom.xml docs src/main src/test frontend tests/frontend-api.test.cjs
+# Chỉ stage phạm vi đã review; không SQL/.env/logs/target/.gitignore.
+git add -- README.md pom.xml docs/planing docs/specifications docs/designs docs/guides docs/testing docs/reports/REPORTS-013-FROZEN-SCHEMA-PAYROLL.md src/main src/test frontend tests/frontend-api.test.cjs
 git diff --cached --name-only
 git diff --cached --check
-git commit -m "Freeze database baseline and adapt API to existing Supabase schema"
+git commit -m "Complete frozen-schema payroll reconciliation and isolated T4 tests"
 git push origin main
 git rev-parse HEAD
 ~~~
@@ -146,7 +148,7 @@ Kiểm tra danh sách staged không có .env, logs/, target/ hoặc secret; khô
 
 ### Java17 và kiểm thử PostgreSQL cô lập
 
-Hiện chủ dự án chưa có JDK17/Docker CLI khả dụng. Cần cài/cấp JDK17 và Maven bằng nguồn chính thức, hoặc cung cấp môi trường Docker. Không đổi Dockerfile sang JDK27 để né bước này. Khi JDK17/Maven đã có, chỉnh JAVA_HOME tới đường dẫn thật, xác nhận java -version in 17. Container maymac-api-test tại localhost:55432 phải chạy; mật khẩu test và role giữ từ bộ test riêng, không dùng .env live.
+Môi trường công cụ chỉ có JDK27; Docker CLI đã có nhưng bị từ chối quyền pipe. Không đổi quyền để bypass. Cần cài/cấp JDK17 và Maven bằng nguồn chính thức, hoặc cung cấp môi trường Docker. Không đổi Dockerfile sang JDK27 để né bước này. Khi JDK17/Maven đã có, chỉnh JAVA_HOME tới đường dẫn thật, xác nhận java -version in 17. Container maymac-api-test tại localhost:55432 phải chạy; mật khẩu test và role giữ từ bộ test riêng, không dùng .env live.
 
 ~~~powershell
 $env:JAVA_HOME='DUONG_DAN_THAT_TOI_JDK17'
@@ -159,7 +161,7 @@ Copy-Item logs/postgres-test.env target/postgres-test.env
 mvn -Dmaymac.postgres.tests=true verify *> logs/java17-postgres-verify.log
 ~~~
 
-Không clean sau khi copy tệp test vì clean xóa target/. Flag phải chạy cả 13 ca PostgreSQL hiện có (8 API, 4 cấu trúc145 cột, 1 scenario payroll), không chỉ 18 unit test. Schema145 lấy từ Git d214d39 bất biến, cần checkout có lịch sử đó. Test chỉ tạo database mới trên container riêng, không trỏ live hoặc sửa SQL frozen. Không coi package/compile dưới Java27 là Java17 PASS.
+Không clean sau khi copy tệp test vì clean xóa target/. Flag phải chạy cả 18 test PostgreSQL (8 API, 4 compatibility145, 3 scenario/restart bốn nhóm, 1 payroll/concurrency, 2 khóa/retry) và 34 test không DB. Schema145 lấy từ Git d214d39 bất biến, cần checkout có lịch sử đó. Test chỉ tạo database mới trên container riêng, không trỏ live hoặc sửa SQL frozen. Không coi package/compile dưới Java27 là Java17 PASS.
 
 ### Docker Java17, chỉ nối database test
 
@@ -189,4 +191,12 @@ curl.exe --silent --show-error --max-time 90 https://maymac.onrender.com/api/v1/
 
 4. Sau khi có health200/statusUP, đúng SHA, CSRF/auth API hoạt động và catalog live đã review, đặt frontend/config/config.js API_BASE_URL thành https://maymac.onrender.com/api/v1. Upload config này và các frontend đã thay đổi theo git diff vào htdocs/maymac/ (attendance.php, api.js/main.js/payroll.php/requests.php nếu hosting chưa có bản trước). Không upload SQL/logs/backend/.env và không ảnh hưởng web khác.
 5. Browser thật: theo Network xác minh CSRF trước login, session ID đổi, cookie HttpOnly/Secure/SameSite=None gửi lại giữa hai site, exact-origin CORS/credentials, logout/hết phiên, 6 vai trò và quyền từng bản ghi, đọc phiếu đã chốt. Không dùng Node cookie jar làm bằng chứng browser. Nếu cookie bị chặn, lưu bằng chứng không chứa token/cookie để chủ dự án quyết định domain/auth nhỏ nhất, không hạ bảo vệ.
-6. Không tính/chốt/sửa kỳ live để test. D19 đang khóa tính/chốt vì thiếu nguồn nháp; D15 hoãn T4 và D16 chặn phụ cấp giữa kỳ. Chỉ test ghi trên DB cô lập. Phase07 còn chờ.
+6. Không tính/chốt/sửa kỳ live để test. D20 đối chiếu bản nháp không cần dấu nguồn; D21 chưa có tham số live được duyệt, D22 từ chối phụ cấp không trọn kỳ. Chỉ test ghi trên DB cô lập. Phase07 còn chờ.
+
+Giới hạn phân bổ phụ cấp trên schema đóng băng: uq_nvpc_dang_huong là UNIQUE(ma_nv, ma_phu_cap) WHERE trang_thai='DANG_HUONG', không xét khoảng ngày. Vì vậy không thể lập sẵn hai phân bổ đang hưởng cho hai kỳ kế tiếp chỉ bằng thêm bản ghi. API báo lỗi cụ thể, không tự đổi trạng thái/ghi đè phân bổ cũ, không sửa chỉ mục. Phương án chuyển phân bổ hiện hữu sang kỳ sau còn cần quyết định vận hành; không coi giới hạn này là đã giải quyết bằng việc kiểm tra phủ trọn kỳ.
+
+## Kết quả và trở ngại phiên 29/12/2026
+
+52 test mới đạt, gồm18 PostgreSQL; HTTP local API thật/6 vai trò/15 trang đạt. Maven verify chạy52 test đạt nhưng package dừng vì cache offline thiếu POM/dependency maven-jar-plugin3.4.2 (FileSet). Không coi đây là lỗi startup Render hoặc sửa dependency/TLS để né; cần môi trường có cache đầy đủ/mạng tải từ mirror đã duyệt. Công cụ không kết nối được mirror. HTTP local dùng classes đã test, không phải JAR/Docker17.
+
+Khi có JDK17 hoặc Docker có quyền, chạy lại các lệnh verify/build/runtime phía trên, xác nhận commit đang deploy, giữ secret và DB nguyên trạng. Không bật frozen-payroll-test trên Render hoặc đưa M/D giả lập lên live. Hosted login đã được chủ dự án xác nhận; các bước health/revision/sáu vai trò/browser còn cần biên bản riêng.

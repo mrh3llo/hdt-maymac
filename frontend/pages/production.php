@@ -13,6 +13,7 @@ require __DIR__ . '/../includes/header.php';
     Quy trình: <strong>Mới nhập → Chờ KCS → Đã xác nhận</strong> hoặc <strong>Trả lại sửa → Chờ KCS</strong>.
     Chỉ phiếu <strong>Đã xác nhận</strong> mới được dùng để tính lương về sau.
 </div>
+<div id="actorNotice"></div>
 
 <div class="card-panel">
     <div class="toolbar">
@@ -29,6 +30,7 @@ require __DIR__ . '/../includes/header.php';
 <script>
 window.MM_PAGE = function (MM) {
     var session = MM.session;
+    var canCreate = !!session.ma_nv;
     var isAdmin = session.vai_tro === 'ADMIN';
     var myLine = isAdmin ? null : session.ma_don_vi;
     var slips = [];
@@ -118,6 +120,7 @@ window.MM_PAGE = function (MM) {
 
     function openForm(slip) {
         var isEdit = !!slip;
+        if (!isEdit && !canCreate) { return MM.flash('Tài khoản quản trị chưa gắn hồ sơ nhân viên nên không thể tạo phiếu sản lượng (cần ghi nhận người nhập là nhân viên). Vui lòng dùng tài khoản Tổ trưởng có hồ sơ nhân viên.', 'warning'); }
         var line = slip ? slip.ma_don_vi : (myLine || $('#fltLine').val() || (departments.filter(function (d) { return d.loai_don_vi === 'CHUYEN_MAY'; })[0] || {}).ma_don_vi);
         if (!line) { return MM.flash('Chưa có chuyền may để tạo phiếu.', 'warning'); }
         var product = lineProduct(line);
@@ -204,6 +207,11 @@ window.MM_PAGE = function (MM) {
             departments = result[3];
             opMap = MM.map(operations, 'ma_cong_doan');
             empMap = MM.map(employees, 'ma_nv');
+            if (!canCreate) {
+                $('#addSlip').prop('disabled', true).attr('title', 'Cần tài khoản gắn hồ sơ nhân viên để tạo phiếu.');
+                $('#actorNotice').html('<div class="notice notice-warning">Tài khoản quản trị chưa gắn hồ sơ nhân viên: có thể xem và sửa phiếu hiện có nhưng không thể tạo phiếu sản lượng mới. '
+                    + 'Vui lòng dùng tài khoản Tổ trưởng có hồ sơ nhân viên để nhập sản lượng.</div>');
+            }
             fillFilters();
             render();
         }).catch(function (error) {

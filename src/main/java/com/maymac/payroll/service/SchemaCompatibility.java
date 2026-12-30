@@ -16,13 +16,16 @@ public class SchemaCompatibility {
     public List<String> fields(ResourceCatalog.Resource resource){
         return resource.fields().stream().filter(f->!OPTIONAL.contains(resource.table()+"."+f)||has(resource.table(),f)).toList();
     }
+    /**
+     * Trên schema live đóng băng, audit người nhập/duyệt yêu cầu hồ sơ nhân viên hợp lệ.
+     * Tài khoản không gắn hồ sơ nhân viên (thường là ADMIN hệ thống) không được thực hiện
+     * thao tác cần actor nhân viên trên schema live đóng băng; không giả mạo hay thay bằng username.
+     */
     public boolean accountAudit(String table,String column,String employee){
-        if(has(table,column))return true;
-        if(employee==null)throw new IllegalStateException("CSDL hiện tại yêu cầu người nhập/duyệt có hồ sơ nhân viên. Tài khoản này chưa thể thực hiện thao tác đó.");
-        return false;
+        if (has(table,column)) return true; // Chỉ schema lịch sử giàu cột hỗ trợ audit tài khoản.
+        if(employee==null||employee.isBlank())
+            throw new IllegalStateException("Tài khoản này chưa gắn hồ sơ nhân viên (ma_nv) nên không thể thực hiện thao tác cần người nhập/duyệt là nhân viên. Vui lòng dùng tài khoản HR/Tổ trưởng/KCS có hồ sơ nhân viên.");
+        return has(table,column);
     }
-    public void requirePayrollSource(){
-        if(!has("ky_luong","nguon_du_lieu"))throw new IllegalStateException("CSDL hiện tại chưa hỗ trợ kiểm soát nguồn bản nháp; chức năng tính/chốt lương tạm khóa. Vui lòng liên hệ quản trị.");
-    }
-    public Map<String,Boolean> capabilities(){return Map.of("attendance_notes",has("cham_cong","ghi_chu"),"payroll_source_persistent",has("ky_luong","nguon_du_lieu"));}
+    public Map<String,Boolean> capabilities(){return Map.of("attendance_notes",has("cham_cong","ghi_chu"));}
 }

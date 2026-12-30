@@ -11,7 +11,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import com.maymac.payroll.domain.template.T4Parameters;
+
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 @Entity
 @Table(name = "cong_nhan_ho_tro_kcs")
@@ -33,10 +36,27 @@ public class CongNhanHoTroKCS extends NhanVien {
         return donGiaNgayCong;
     }
 
-    /** T4 hoãn theo quyết định chủ dự án; không dùng shortcut làm kết quả lương. */
+    /**
+     * T4 toàn nhà máy: nếu Q >= D thì M × min(1, C / C_standard), ngược lại 0.
+     * Q = sản lượng đạt tại công đoạn cuối; C = ngày công thực tế hợp lệ;
+     * C_standard = ngày công chuẩn của kỳ. Tiền được làm tròn ở BangLuongTemplate.
+     */
     @Override
     public BigDecimal tinhT4(KyLuongContext ctx) {
-        throw new IllegalStateException("T4 Hỗ trợ/KCS đang hoãn; chưa thể tính/chốt lương cho nhóm này.");
+        T4Parameters t4 = ctx.t4Parameters();
+        BigDecimal chuan = ctx.soNgayCongChuan();
+        if (chuan == null || chuan.signum() <= 0) {
+            throw new IllegalStateException("Ngày công chuẩn kỳ phải lớn hơn 0 để tính T4.");
+        }
+        BigDecimal sanLuong = ctx.tongSanLuongCuoiKy();
+        if (sanLuong.compareTo(t4.mucTieuSanLuong()) < 0) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal tyLe = soNgayDiLam(ctx).divide(chuan, 10, RoundingMode.HALF_UP);
+        if (tyLe.compareTo(BigDecimal.ONE) > 0) {
+            tyLe = BigDecimal.ONE;
+        }
+        return t4.mucThuong().multiply(tyLe);
     }
 
     /** T9 – Phụ cấp độc hại (tổ Cắt/Ủi) + chuyên cần. */

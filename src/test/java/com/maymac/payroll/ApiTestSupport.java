@@ -27,6 +27,16 @@ abstract class ApiTestSupport {
     @Autowired JdbcTemplate db;
 
     static void database(DynamicPropertyRegistry registry,boolean seed) throws Exception {database(registry,seed,null);}
+    /** Đọc schema live đóng băng đúng lịch sử Git (d214d39), không chỉnh sửa artifact. */
+    static String frozenSchema() throws Exception {
+        var git=new ProcessBuilder("git","show","d214d39:supabase/schema.sql").redirectErrorStream(true).start();
+        String sql=new String(git.getInputStream().readAllBytes(),StandardCharsets.UTF_8);
+        if(git.waitFor()!=0||!sql.contains("create table"))throw new IllegalStateException("Không đọc được schema lịch sử bất biến.");
+        return sql;
+    }
+    static void databaseFrozen(DynamicPropertyRegistry registry,boolean seed) throws Exception {
+        database(registry,seed,frozenSchema());
+    }
     static void database(DynamicPropertyRegistry registry,boolean seed,String historicalSchema) throws Exception {
         Properties env=new Properties();
         try(var reader=Files.newBufferedReader(Path.of("postgres-test.env"),StandardCharsets.UTF_8)){env.load(reader);}
@@ -50,6 +60,15 @@ abstract class ApiTestSupport {
                 s.execute("alter role payroll_backend login password '"+password.replace("'","''")+"'");
             }
         }
+        registry.add("spring.datasource.url",()->"jdbc:postgresql://127.0.0.1:55432/"+database);
+        registry.add("spring.datasource.username",()->"payroll_backend");
+        registry.add("spring.datasource.password",()->password);
+        registry.add("spring.config.import",()->"optional:classpath:unused.properties");
+        registry.add("app.allowed-origins",()->ORIGIN);
+        registry.add("server.servlet.session.cookie.secure",()->"true");
+    }
+    /** Dùng lại đúng CSDL đã tạo để mô phỏng khởi động lại ứng dụng giữa nháp và chốt. */
+    static void useExisting(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url",()->"jdbc:postgresql://127.0.0.1:55432/"+database);
         registry.add("spring.datasource.username",()->"payroll_backend");
         registry.add("spring.datasource.password",()->password);

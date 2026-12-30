@@ -15,6 +15,7 @@ require __DIR__ . '/../includes/header.php';
     Quy tắc kiểm định: nếu có hàng sửa lại, phiếu chuyển <strong>Trả lại sửa</strong> và chuyền phải nộp lại.
     Không có hàng sửa thì phiếu <strong>Đã xác nhận</strong>. Phiếu còn hàng sửa không được tính lương.
 </div>
+<div id="kcsActorNotice"></div>
 
 <div class="card-panel">
     <div class="toolbar">
@@ -30,6 +31,7 @@ require __DIR__ . '/../includes/header.php';
 
 <script>
 window.MM_PAGE = function (MM) {
+    var canInspect = !!MM.session.ma_nv;
     var slips = [];
     var employees = [];
     var departments = [];
@@ -112,6 +114,7 @@ window.MM_PAGE = function (MM) {
                 { label: 'Trạng thái', render: function (s) { return MM.badge(s.trang_thai); } },
                 { label: 'Thao tác', cls: 'actions', render: function (s) {
                     if (s.trang_thai === 'CHO_KCS') {
+                        if (!canInspect) { return '<span class="text-muted small">Cần tài khoản KCS gắn hồ sơ nhân viên để kiểm định</span>'; }
                         return '<button class="btn btn-primary btn-xs" data-inspect="' + s.ma_phieu + '">Kiểm định</button>';
                     }
                     return '<button class="btn btn-default btn-xs" data-detail="' + s.ma_phieu + '">Chi tiết</button>';
@@ -122,6 +125,7 @@ window.MM_PAGE = function (MM) {
     }
 
     function inspect(slip) {
+        if (!canInspect) { return MM.flash('Tài khoản quản trị chưa gắn hồ sơ nhân viên nên không thể kiểm định KCS. Vui lòng dùng tài khoản KCS có hồ sơ nhân viên.', 'warning'); }
         var nv = empMap[slip.ma_nv];
         MM.openModal({
             title: 'Kiểm định phiếu #' + slip.ma_phieu,
@@ -228,6 +232,10 @@ window.MM_PAGE = function (MM) {
             empMap = MM.map(employees, 'ma_nv');
             deptMap = MM.map(departments, 'ma_don_vi');
             opMap = MM.map(operations, 'ma_cong_doan');
+            if (!canInspect) {
+                $('#kcsActorNotice').html('<div class="notice notice-warning">Tài khoản quản trị chưa gắn hồ sơ nhân viên: có thể xem phiếu nhưng không thể kiểm định KCS vì cần ghi nhận người kiểm là nhân viên. '
+                    + 'Vui lòng dùng tài khoản KCS có hồ sơ nhân viên để xác nhận phiếu.</div>');
+            }
             fillLineFilter();
             renderStats();
             render();

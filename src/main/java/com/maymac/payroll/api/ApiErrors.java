@@ -22,7 +22,7 @@ public class ApiErrors {
     }
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<?> denied() { return ResponseEntity.status(403).body(Map.of("message","Bạn không có quyền thực hiện thao tác này.")); }
-    @ExceptionHandler({IllegalStateException.class, DataIntegrityViolationException.class, OptimisticLockingFailureException.class, CannotAcquireLockException.class})
+    @ExceptionHandler({IllegalStateException.class, DataIntegrityViolationException.class, TransientDataAccessException.class})
     ResponseEntity<?> conflict(Exception e) {
         return ResponseEntity.status(409).body(Map.of("message", e instanceof IllegalStateException ? e.getMessage() : "Dữ liệu trùng, đã thay đổi hoặc vi phạm ràng buộc. Hãy tải lại và kiểm tra."));
     }

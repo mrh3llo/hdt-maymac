@@ -192,14 +192,20 @@ public class BusinessDataService {
                     throw new IllegalStateException("Tổng công hoặc giờ OT trong ngày vượt giới hạn.");
             }
             case "employeeAllowances" -> {
-                if(row.get("ngay_het_han")!=null&&day(row.get("ngay_het_han")).isBefore(day(row.get("ngay_hieu_luc"))))
+                if(old!=null) guardAllowancePeriods(day(old.get("ngay_hieu_luc")),old.get("ngay_het_han")==null?null:day(old.get("ngay_het_han")));
+                LocalDate hieuLuc=day(row.get("ngay_hieu_luc"));
+                LocalDate hetHan=row.get("ngay_het_han")==null?null:day(row.get("ngay_het_han"));
+                if(hetHan!=null&&!hetHan.isAfter(hieuLuc))
                     throw new IllegalArgumentException("Ngày hết hạn phải sau ngày hiệu lực.");
+                guardAllowancePeriods(hieuLuc,hetHan);
                 Integer overlaps=db.queryForObject("""
                     select count(*) from nhan_vien_phu_cap where ma_nv=? and ma_phu_cap=? and id<>?::integer
                     and ngay_hieu_luc<=coalesce(?::date,'infinity'::date)
                     and coalesce(ngay_het_han,'infinity'::date)>=?::date and trang_thai<>'TAM_DUNG'
                     """,Integer.class,row.get("ma_nv"),row.get("ma_phu_cap"),old==null?0:old.get("id"),row.get("ngay_het_han"),row.get("ngay_hieu_luc"));
                 if(overlaps>0&&!text(row,"trang_thai").equals("TAM_DUNG"))throw new IllegalStateException("Khoảng hiệu lực phụ cấp bị chồng lấn.");
+                if(text(row,"trang_thai").equals("DANG_HUONG") && db.queryForObject("select count(*) from nhan_vien_phu_cap where ma_nv=? and ma_phu_cap=? and trang_thai='DANG_HUONG' and id<>?::integer",Integer.class,row.get("ma_nv"),row.get("ma_phu_cap"),old==null?0:old.get("id"))>0)
+                    throw new IllegalStateException("Schema đóng băng chỉ cho phép một phân bổ DANG_HUONG cho mỗi nhân viên/loại phụ cấp, kể cả các kỳ không chồng lấn. Không tự ghi đè phân bổ cũ; cần phương án chuyển kỳ được duyệt.");
             }
             case "payrollPeriods" -> {
                 if(old!=null&&text(old,"trang_thai").equals("DA_KHOA"))throw new IllegalStateException("Kỳ đã chốt không được sửa.");
@@ -210,6 +216,29 @@ public class BusinessDataService {
                 row.put("nguoi_duyet",actor.employee());
                 if(schema.accountAudit("lich_su_thay_doi_luong","nguoi_duyet_tai_khoan",actor.employee()))row.put("nguoi_duyet_tai_khoan",actor.id());
             }
+        }
+    }
+    /**
+     * Phụ cấp phải phủ trọn kỳ lương: không bắt đầu/kết thúc giữa kỳ (không chia tỷ lệ),
+     * thay đổi hiệu lực từ đầu kỳ sau; không ghi đè kỳ đã khóa/chốt.
+     */
+    private void guardAllowancePeriods(LocalDate hieuLuc,LocalDate hetHan){
+        var periods=db.queryForList("""
+            select k.ma_ky_luong,k.ngay_bat_dau,k.ngay_ket_thuc,
+                   (k.trang_thai='DA_KHOA' or coalesce(b.locked,false)) as khoa
+            from ky_luong k left join khoa_bang_cong b using(ma_ky_luong)
+            order by k.ngay_bat_dau
+            """);
+        for(var p:periods){
+            LocalDate start=day(p.get("ngay_bat_dau"));LocalDate end=day(p.get("ngay_ket_thuc"));String ma=text(p,"ma_ky_luong");
+            boolean overlaps=!hieuLuc.isAfter(end)&&(hetHan==null||!hetHan.isBefore(start));
+            if(!overlaps)continue;
+            if(Boolean.TRUE.equals(p.get("khoa")))
+                throw new IllegalStateException("Phụ cấp thuộc kỳ lương "+ma+" đã khóa/chốt; không được thay đổi. Hãy tạo hiệu lực mới từ kỳ sau.");
+            if(hieuLuc.isAfter(start))
+                throw new IllegalArgumentException("Ngày hiệu lực phụ cấp phải từ đầu kỳ lương "+ma+" ("+start+") trở về trước hoặc bắt đầu từ kỳ sau; không chia tỷ lệ giữa kỳ.");
+            if(hetHan!=null&&hetHan.isBefore(end))
+                throw new IllegalArgumentException("Ngày hết hạn phụ cấp không được rơi giữa kỳ lương "+ma+" (kết thúc "+end+"); không chia tỷ lệ giữa kỳ. Hãy đặt hết hạn trùng hoặc sau ngày kết thúc kỳ.");
         }
     }
     private Map<String,Object> clean(String name,Map<String,Object> body,boolean create) {
@@ -316,7 +345,10 @@ public class BusinessDataService {
     public void delete(String name,String id,String etag){
         mutex.acquire();var actor=access.current();writeRole(name,actor);var old=get(name,id);version(old,etag);
         if(!Set.of("operations","employeeAllowances","attendance").contains(name))throw new IllegalStateException("Giữ lịch sử: dùng đổi trạng thái thay vì xóa bản ghi này.");
-        if(name.equals("employeeAllowances")&&db.queryForObject("select count(*) from phieu_luong where ma_nv=? and trang_thai='DA_CHOT'",Integer.class,old.get("ma_nv"))>0)throw new IllegalStateException("Phụ cấp gắn lịch sử lương; dùng cập nhật trạng thái thay vì xóa.");
+        if(name.equals("employeeAllowances")){
+            if(db.queryForObject("select count(*) from phieu_luong where ma_nv=? and trang_thai='DA_CHOT'",Integer.class,old.get("ma_nv"))>0)throw new IllegalStateException("Phụ cấp gắn lịch sử lương; dùng cập nhật trạng thái thay vì xóa.");
+            guardAllowancePeriods(day(old.get("ngay_hieu_luc")),old.get("ngay_het_han")==null?null:day(old.get("ngay_het_han")));
+        }
         if(name.equals("attendance"))writableDate(day(old.get("ngay_cham_cong")),day(old.get("ngay_cham_cong")));
         var r=ResourceCatalog.get(name);db.update("delete from "+r.table()+" where "+r.key()+"=?::"+type(r.key()),id);
     }

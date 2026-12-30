@@ -1,14 +1,14 @@
 # SỔ QUYẾT ĐỊNH VÀ ĐIỂM CÒN MỞ
 
-Cập nhật 26/12/2026. Phần này có hiệu lực, thay trạng thái Mở/đề xuất cũ trong lịch sử cuối tệp.
+Cập nhật 29/12/2026. Phần này có hiệu lực, thay trạng thái Mở/đề xuất cũ trong lịch sử cuối tệp.
 
 | Mã | Quyết định / trạng thái hiện tại |
 |---|---|
-| D01 | ĐÃ CHỐT 24/12: PostgreSQL Supabase, Java Docker Render; không MySQL InfinityFree. Kết nối live vẫn BLOCKED do mạng/quyền triển khai. |
-| D02 | ĐÃ TRIỂN KHAI: JDK 17, Spring Boot 3.3.5, Maven, BCrypt + session + CSRF, cookie HttpOnly/Secure/SameSite=None. Local profile khác cookie chỉ cho HTTP localhost. Cần kiểm chứng trình duyệt cross-site. |
+| D01 | ĐÃ CHỐT: PostgreSQL Supabase, Java Docker Render, PHP/Bootstrap 3/JS InfinityFree /maymac/. Chủ dự án xác nhận login hosted; runtime/revision vẫn kiểm chứng riêng. |
+| D02 | ĐÃ CÓ mã/cấu hình target Java17, Spring Boot 3.3.5, Maven; runtime17 chưa kiểm chứng. BCrypt + session + CSRF, cookie HttpOnly/Secure/SameSite=None. Local profile khác cookie chỉ cho HTTP localhost. Cần kiểm chứng trình duyệt cross-site. |
 | D03 | ĐÃ ĐỒNG BỘ: DANG_HUONG, DI_MUON, kỳ DA_KHOA, phiếu DA_CHOT; schema.sql là chuẩn enum. |
 | D04/D11 | ĐÃ CHỐT: 13 mục T1..T9/K1..K4; T1..T5 thu nhập, T6..T9 phụ cấp/thưởng, K1..K4 khấu trừ, net max(0,gross-deductions) theo SPECIFICATIONS-001. |
-| D05 | 21 bảng, bốn lớp JOINED, khóa công và snapshot; thêm actor tài khoản để Admin không cần NV giả. Không thêm phân hệ hợp đồng/quy định mới ngoài đặc tả. |
+| D05 | 21 bảng/bốn lớp JOINED và snapshot. Actor tài khoản thuộc artifact lịch sử151 cột; baseline live145 cột yêu cầu NV. Không thêm cột trên live. |
 | D06 | Công thức đồ án theo tài liệu đã chốt, không chứng nhận pháp lý; ngoại lệ T4 Hỗ trợ/KCS xem D15. TT T4 không nhân hệ số khó (theo công thức được duyệt). |
 | D07 | Kiểm lại trên cùng phiếu, chỉ DA_XAC_NHAN vào lương. Khóa công/nguồn và snapshot chốt không được sửa. MOI_NHAP cũng chặn tính để không bỏ sót đầu vào chưa xử lý; đây là điều kiện thận trọng của API thật, thay quy tắc mock chưa chốt. |
 | D08 | Ma trận sáu vai trò đã duyệt; Java kiểm tra từng tài nguyên/phạm vi. Không tự duyệt đơn; không xem phiếu lương người khác ngoài ADMIN/KT. |
@@ -16,11 +16,15 @@ Cập nhật 26/12/2026. Phần này có hiệu lực, thay trạng thái Mở/�
 | D10 | Tái sử dụng src/, pom.xml, Dockerfile, supabase/ tại gốc; không di chuyển/xóa Java hoặc đổi sang PHP nghiệp vụ. |
 | D12/D13 | Nhập công thủ công; sáu vai trò ADMIN/HR/KE_TOAN/TO_TRUONG/KCS/NHAN_VIEN có hiệu lực. |
 | D14 | Giữ docs/planing theo quy ước. |
-| D15 | HOÃN THEO CHỦ DỰ ÁN: T4 HO_TRO_KCS và gán chuyền/định mức để thưởng. Người dùng yêu cầu ghi báo cáo và triển khai phiên sau. Engine trả lỗi rõ, rollback, không shortcut/0. MM-030/038/040 còn mở phần này. |
-| D16 | CHƯA ĐỦ QUY TẮC: phụ cấp đổi hiệu lực giữa tháng/chồng lấn; hiện từ chối tính thay vì tự prorate. Cần chủ dự án chốt nếu dùng dữ liệu kiểu này. |
-| D19 | BLOCKED trên live: thiếu ky_luong.nguon_du_lieu để lưu dấu nguồn nháp bền vững; không tính/chốt hoặc bỏ kiểm tra. Audit nhập/duyệt/lịch sử lương yêu cầu actor NV khi không có cột tài khoản; Admin không NV bị chặn. Cần quyết định thiết kế/vận hành không đổi schema. |
+| D15 | LỊCH SỬ hoãn T4; được thay bằng D21 ngày 29/12. Không còn yêu cầu bỏ toàn bộ công thức T4. |
+| D16 | ĐƯỢC CHỐT bởi D22: phụ cấp/mức hưởng trọn kỳ, thay đổi từ kỳ sau; từ chối chồng lấn/khuyết phủ, không prorate. |
+| D19 | LỊCH SỬ: từng chặn payroll live do thiếu dấu nguồn; D20 thay cơ chế bằng tái tính/đối chiếu bản nháp. Giới hạn actor NV live giữ nguyên. |
 | D18 | ĐÃ CHỐT: đóng băng CSDL hiện tại; SQL local được hash nguyên trạng, live chỉ catalog read-only. Không migration/upgrade/reset/grant; khác biệt phải BLOCKED hoặc thích nghi code. |
-| D17 | BLOCKED TRIỂN KHAI: chưa xác minh runtime https://maymac.onrender.com hoặc website /maymac/; công cụ browser host không hoạt động. Không điền URL production chỉ vì được cung cấp. |
+| D17 | Chủ dự án đã xác nhận đăng nhập hosted; chưa có biên bản sáu vai trò, runtime Java17/revision và browser E2E đầy đủ. |
+
+| D20 | Chốt tái tính không ghi, đối chiếu bản nháp bền vững; không phụ thuộc nguon_du_lieu/RAM/session. Khóa advisory DB chung mọi đường ghi, timeout/retry hữu hạn. |
+| D21 | T4 toàn nhà máy theo Q/D/M/C đã giao; giá trị giả lập 500000/1000 chỉ trong test profile/kỳ cô lập; live cần duyệt tham số riêng. Q chỉ công đoạn cuối từ toàn bộ định nghĩa. |
+| D22 | Phụ cấp/mức hưởng trọn kỳ, không prorate; meal theo công hợp lệ. Không tự sửa dữ liệu hiện có. Unique DANG_HUONG/NV/loại còn ngăn lập sẵn hai phân bổ kế tiếp, cần phương án vận hành riêng không sửa DB. |
 
 .env riêng giữ nguyên. Hỗ trợ DB_* lẫn SPRING_DATASOURCE_* trong file/biến môi trường; host URL ưu tiên thực tế phân giải IPv4, DB_HOST cũ không phân giải. JDBC công cụ lỗi SocketException/EACCES, nhưng catalog/functions read-only từ terminal chủ dự án đã thành công. Live145 cột khác local151; quyền/RLS/function đã đối chiếu, TLS/project Dashboard và runtime Render chưa xác minh độc lập. Không hạ TLS, đoán host hoặc reset DB.
 

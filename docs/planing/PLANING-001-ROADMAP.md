@@ -1,5 +1,7 @@
 # LỘ TRÌNH TRIỂN KHAI DỰ ÁN
 
+Cập nhật 29/12/2026: tiếp tục Phase04–06 theo D20–D22; chủ dự án đã xác nhận đăng nhập hosted. Tái tính/so bản nháp thay dấu nguồn, T4 test-only, phụ cấp trọn kỳ; SQL/DB đóng băng. Kết quả hiện hành REPORTS-013, checklist37/48 gồm28 mock lịch sử/9 local, chưa phải tỷ lệ sẵn sàng vận hành. Chưa Phase07.
+
 Cập nhật 26/12/2026. Kế hoạch chi tiết duy nhất là PLANING-002; bằng chứng mới ở REPORTS-009 và TESTING-002. Chủ dự án đã cho phép hoàn thiện Phase 04–06, dừng trước Phase 07. Mốc dừng Phase 03 chỉ còn là lịch sử đợt mock.
 
 ## Kiến trúc có hiệu lực

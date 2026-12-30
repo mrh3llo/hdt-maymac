@@ -63,8 +63,8 @@ Phiếu tháng 11 là snapshot fixture để kiểm tra tra cứu, 13 khoản v�
 
 ## 5. Trạng thái cập nhật 26/12/2026
 
-Java đã có controller, SecurityFilterChain, BCrypt/session/CSRF và API nghiệp vụ. Schema/seed/check đã được thực thi trên PostgreSQL 17 cô lập; kết quả mới xem TESTING-002 và REPORTS-009, thay kết luận chỉ kiểm tra cú pháp của phiên seed trước. API_BASE_URL production vẫn trống vì endpoint Render chưa được xác minh. Không đưa danh sách mật khẩu kiểm thử vào frontend.
+Java đã có controller, SecurityFilterChain, BCrypt/session/CSRF và API nghiệp vụ. Schema/seed/check đã được thực thi trên PostgreSQL 17 cô lập; kết quả mới xem TESTING-002 và REPORTS-009, thay kết luận chỉ kiểm tra cú pháp của phiên seed trước. API_BASE_URL đã cấu hình và chủ dự án xác nhận đăng nhập hosted; chưa đồng nghĩa nghiệm thu browser đầy đủ. Không đưa danh sách mật khẩu kiểm thử vào frontend.
 
-Seed tháng 12 có HO_TRO_KCS; chức năng T4 của nhóm này đã được chủ dự án yêu cầu hoãn. Do đó không kỳ vọng nút tính lương tháng 12 của nguyên bộ seed hoàn tất/chốt đủ bốn nhóm. API phải báo 409 và rollback khi gặp nhóm này, không sửa seed/deactivate nhân viên demo chỉ để test xanh. Scenario tự động dùng database mới riêng; kiểm thử dương ba nhóm và kiểm thử rollback cho nhóm hoãn.
+Seed tháng 12 có HO_TRO_KCS; T4 toàn nhà máy đã có cơ chế D21 nhưng thiếu cấu hình kỳ thật thì phải báo lỗi và rollback. Không dùng M=500000/D=1000 cho seed/live, không sửa seed hoặc deactivate nhân viên để test xanh. Scenario tự động dùng DB mới và profile frozen-payroll-test, kỳ WF_2026_12; không phải chính sách duyệt cho kỳ seed hoặc live.
 
 Chưa nạp/nâng cấp Supabase live, chưa nghiệm thu website hosting hoặc cookie cross-site. Cần deploy API đã test, kiểm tra JDBC/TLS/RLS và CORS/session rồi upload frontend theo GUIDES-003. Role PostgreSQL không phải tài khoản website.

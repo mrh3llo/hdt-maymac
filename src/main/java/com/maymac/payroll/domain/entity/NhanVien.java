@@ -279,16 +279,30 @@ public abstract class NhanVien {
 
     protected Optional<NhanVienPhuCap> timPhuCap(KyLuongContext ctx, String maPhuCap) {
         var matches = phuCaps.stream()
-                .filter(p -> p.getTrangThai() != TrangThaiPhuCap.TAM_DUNG)
-                .filter(p -> maPhuCap.equals(p.getDanhMucPhuCap().getMaPhuCap()))
+                .filter(p -> p.getTrangThai() == TrangThaiPhuCap.DANG_HUONG)
+                .filter(p -> p.getDanhMucPhuCap() != null && maPhuCap.equals(p.getDanhMucPhuCap().getMaPhuCap()))
                 .filter(p -> p.getNgayHieuLuc() != null && !p.getNgayHieuLuc().isAfter(ctx.ngayKetThuc()))
                 .filter(p -> p.getNgayHetHan() == null || !p.getNgayHetHan().isBefore(ctx.ngayBatDau()))
                 .toList();
-        if (matches.size() > 1 || matches.stream().anyMatch(p -> p.getNgayHieuLuc().isAfter(ctx.ngayBatDau())
-                || (p.getNgayHetHan() != null && p.getNgayHetHan().isBefore(ctx.ngayKetThuc())))) {
-            throw new IllegalStateException("Phụ cấp đổi giữa kỳ cần quy tắc phân bổ được duyệt; chưa tính tự động.");
+        if (matches.size() > 1) {
+            throw new IllegalStateException("Phụ cấp " + maPhuCap + " của nhân viên " + getMaNv()
+                    + " trong kỳ " + ctx.maKyLuong()
+                    + " có nhiều bản ghi hiệu lực chồng lấn. Cần điều chỉnh để mỗi phụ cấp chỉ có một bản ghi phủ trọn kỳ.");
         }
-        return matches.stream().findFirst();
+        if (matches.size() == 1) {
+            NhanVienPhuCap p = matches.get(0);
+            boolean batDauGiuaKy = p.getNgayHieuLuc().isAfter(ctx.ngayBatDau());
+            boolean ketThucGiuaKy = p.getNgayHetHan() != null && p.getNgayHetHan().isBefore(ctx.ngayKetThuc());
+            if (batDauGiuaKy || ketThucGiuaKy) {
+                throw new IllegalStateException("Phụ cấp " + maPhuCap + " của nhân viên " + getMaNv()
+                        + " không phủ trọn kỳ lương " + ctx.maKyLuong()
+                        + " (hiệu lực " + p.getNgayHieuLuc() + " → "
+                        + (p.getNgayHetHan() == null ? "không thời hạn" : p.getNgayHetHan())
+                        + "). Không chia tỷ lệ giữa kỳ; cần điều chỉnh hiệu lực từ đầu kỳ.");
+            }
+            return Optional.of(p);
+        }
+        return Optional.empty();
     }
 
     protected int soNamCongTac(KyLuongContext ctx) {

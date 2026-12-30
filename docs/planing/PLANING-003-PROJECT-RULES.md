@@ -1,5 +1,11 @@
 # MAYMAC — QUY TẮC PHÁT TRIỂN DỰ ÁN
 
+Cập nhật 29/12/2026: chủ dự án xác nhận đăng nhập hosting thành công. Giữ PHP/Bootstrap 3/JS tại InfinityFree /maymac/, Java 17/Spring Boot 3.3.5/Maven/Docker tại Render và PostgreSQL Supabase. Không nghiệm thu Phase 07. Kết quả phiên này ở REPORTS-013; các báo cáo 009–012 là bằng chứng theo ngày, không dùng trạng thái cũ thay kết quả hiện tại.
+
+Quyết định D20 thay D19 về nguồn nháp: tính lại không ghi khi chốt, đối chiếu tập nhân viên/nhóm, đúng 13 mã khoản mục, nhóm/diễn giải/cơ sở tính/đơn giá/số tiền và bốn tổng; không phụ thuộc nguon_du_lieu. Bản nháp đã lưu khớp với kết quả tính từ đầu vào hợp lệ hiện hành tại thời điểm chốt được kiểm soát. Không khẳng định đầu vào chưa từng thay đổi. Mọi đường ghi dùng khóa advisory transaction PostgreSQL chung, trước khóa hàng kỳ; READ COMMITTED, timeout khóa 5 giây, tối đa 3 transaction cho lỗi transient. Không retry lỗi nghiệp vụ. D18 giữ nguyên toàn bộ.
+
+D21: T4 toàn nhà máy được triển khai theo Q >= D thì M × min(1,C/C_standard), dưới định mức là 0. M=500000 và D=1000 chỉ dành profile kiểm thử frozen-payroll-test/kỳ WF_2026_12; không áp dụng live hoặc tự mở kỳ. Thiếu cấu hình live báo lỗi. D22: phụ cấp và mức hưởng phải phủ trọn kỳ; thay đổi từ kỳ sau, không chia tỷ lệ giữa kỳ hoặc sửa dữ liệu cũ tự động. Trên schema live, Admin không NV không được làm nghiệp vụ cần actor NV; ghi chú công không được lưu phải bị từ chối rõ.
+
 ## Quyết định mới — đóng băng CSDL (26/12/2026)
 
 Chủ dự án chốt CSDL hiện tại. Không sửa bảng/cột/kiểu/khóa/index/ràng buộc/trigger/function/RLS/policy/quyền DB; không tạo migration, không đổi role/grant để né lỗi. Không sửa hoặc chạy schema.sql, seed.sql, upgrade-api.sql lên live, không reset/truncate/reseed/ghi đè dữ liệu. SQL hiện có là artifact tham chiếu đóng băng; hash ở REPORTS-010. Chỉ kiểm tra live bằng transaction read-only/catalog; nghiệp vụ bình thường đã được ủy quyền vẫn cho phép, snapshot chốt giữ bất biến. ORM chỉ validate, không create/update. Test ghi chỉ ở database cô lập dùng schema đóng băng. Nếu code cần đối tượng/schema chưa có: BLOCKED, nêu khác biệt và thích nghi code khi đủ an toàn; không tự thay DB. Quyết định này thay mọi hướng dẫn nâng cấp/reset/grant trước đây. Phase 07 chưa được bắt đầu.
@@ -98,4 +104,4 @@ Git: commit theo nội dung có ý nghĩa, không chứa secret hoặc dữ li�
 
 ## Bổ sung có hiệu lực 26/12/2026
 
-Cấu trúc thật: pom.xml, Dockerfile, src/ và scripts/ ở gốc; supabase/ chứa schema, seed, upgrade-api.sql và tests/. Không di chuyển sang backend/ hoặc database/ như sơ đồ đề xuất cũ. Frontend không còn mock runtime; lịch sử mock chỉ giữ trong tài liệu/báo cáo. API dùng session/CSRF, không token localStorage. T4 HO_TRO_KCS hoãn theo chỉ đạo chủ dự án; không giữ shortcut như lương được duyệt. Không xóa/reset/nâng cấp DB theo quyết định đóng băng mới; chỉ nghiệp vụ được ủy quyền hoặc kiểm tra read-only. .env và log riêng không commit.
+Cấu trúc thật: pom.xml, Dockerfile, src/ và scripts/ ở gốc; supabase/ chứa schema, seed, upgrade-api.sql và tests/. Không di chuyển sang backend/ hoặc database/ như sơ đồ đề xuất cũ. Frontend không còn mock runtime; lịch sử mock chỉ giữ trong tài liệu/báo cáo. API dùng session/CSRF, không token localStorage. T4 toàn nhà máy theo D21; tham số giả lập chỉ test, live cần duyệt riêng. Không xóa/reset/nâng cấp DB theo D18; chỉ nghiệp vụ được ủy quyền hoặc kiểm tra read-only. .env và log riêng không commit.

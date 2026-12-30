@@ -17,17 +17,16 @@ import static org.junit.jupiter.api.Assertions.*;
 class FrozenLiveSchemaTest extends ApiTestSupport {
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry)throws Exception{
-        var git=new ProcessBuilder("git","show","d214d39:supabase/schema.sql").redirectErrorStream(true).start();
-        String sql=new String(git.getInputStream().readAllBytes(),StandardCharsets.UTF_8);
-        if(git.waitFor()!=0||!sql.contains("create table"))throw new IllegalStateException("Không đọc được schema lịch sử bất biến.");
-        ApiTestSupport.database(registry,true,sql);
+        ApiTestSupport.database(registry,true,ApiTestSupport.frozenSchema());
     }
     @Test @Order(1) void sixRolesCanReadWithoutMissingOptionalColumns()throws Exception{
         assertEquals(145,db.queryForObject("select count(*) from information_schema.columns where table_schema='public'",Integer.class));
         for(String name:List.of("test_admin","test_hr","test_ketoan","test_totruong","test_kcs","test_nhanvien")){
             var c=login(name);success(call(c,"GET","/api/v1/workspace?page=dashboard",null,null),200);
             var caps=success(call(c,"GET","/api/v1/capabilities",null,null),200);
-            assertFalse(caps.get("attendance_notes").asBoolean());assertFalse(caps.get("payroll_source_persistent").asBoolean());
+            assertFalse(caps.get("attendance_notes").asBoolean());
+            assertFalse(caps.has("payroll_source_persistent"));
+            assertEquals(1,caps.size());
         }
     }
     @Test @Order(2) void attendanceRejectsUnsupportedNoteInsteadOfLosingIt()throws Exception{
@@ -51,16 +50,22 @@ class FrozenLiveSchemaTest extends ApiTestSupport {
         slip=success(call(kcs,"PUT","/api/v1/productionSlips/"+slip.get("ma_phieu"),Map.of("so_luong_dat",10,"so_luong_sua_lai",0,"so_luong_hong",0,"trang_thai","DA_XAC_NHAN"),slip.get("_version").asText()),200);
         assertEquals("TEST_KCS",slip.get("nguoi_kiem_kcs").asText());
     }
-    @Test @Order(4) void payrollSourceAndUnlinkedAdminHistoryAreExplicitlyBlocked()throws Exception{
+    @Test @Order(4) void payrollNoLongerNeedsSourceColumnAndUnlinkedAdminAuditIsBlocked()throws Exception{
         var kt=login("test_ketoan");int count=db.queryForObject("select count(*) from phieu_luong",Integer.class);
         String period=db.queryForObject("select ma_ky_luong from ky_luong where trang_thai='DANG_MO' limit 1",String.class);
+        // Schema live không có ky_luong.nguon_du_lieu: lỗi (nếu còn) phải là điều kiện nghiệp vụ, không phải vì thiếu cột nguồn.
         for(String operation:List.of("calculate","close")){
             var response=call(kt,"POST","/api/v1/payrollPeriods/"+period+"/"+operation,null,null);
-            assertEquals(409,response.getResponse().getStatus());assertTrue(response.getResponse().getContentAsString(StandardCharsets.UTF_8).contains("nguồn bản nháp"));
+            assertEquals(409,response.getResponse().getStatus());
+            String body=response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertFalse(body.contains("nguồn bản nháp"));
+            assertFalse(body.contains("nguon_du_lieu"));
         }
         assertEquals(count,db.queryForObject("select count(*) from phieu_luong",Integer.class));
         var history=Map.<String,Object>of("ma_nv","TEST_CN01","loai_dieu_chinh","BAC_TAY_NGHE","gia_tri_cu",3,"gia_tri_moi",4,"ngay_hieu_luc","2026-12-20","ly_do","Test riêng");
-        assertEquals(409,call(login("test_admin"),"POST","/api/v1/salaryHistory",history,null).getResponse().getStatus());
+        var adminDenied=call(login("test_admin"),"POST","/api/v1/salaryHistory",history,null);
+        assertEquals(409,adminDenied.getResponse().getStatus());
+        assertTrue(adminDenied.getResponse().getContentAsString(StandardCharsets.UTF_8).contains("hồ sơ nhân viên"));
         success(call(login("test_hr"),"POST","/api/v1/salaryHistory",history,null),201);
         assertThrows(org.springframework.dao.DataAccessException.class,()->db.update("update chi_tiet_phieu_luong set thanh_tien=0 where ma_khoan_muc='T1'"));
     }

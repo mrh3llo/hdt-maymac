@@ -26,6 +26,11 @@ require __DIR__ . '/../includes/header.php';
         </div>
 
         <div role="tabpanel" class="tab-pane" id="tabAssign">
+            <div class="notice notice-info">
+                Phụ cấp phải <strong>phủ trọn kỳ lương</strong>: ngày hiệu lực bắt đầu từ đầu kỳ (hoặc trước đó), ngày hết hạn để trống hoặc trùng/sau ngày kết thúc kỳ.
+                Không chia tỷ lệ giữa kỳ — mọi thay đổi chỉ áp dụng từ đầu kỳ sau; không ghi đè kỳ đã khóa/chốt.
+                Phụ cấp theo ngày công (ăn ca) tính theo ngày công thực tế hợp lệ, không chuyển thành cố định tháng.
+            </div>
             <div class="toolbar">
                 <input type="search" class="form-control" id="assignSearch" placeholder="Tìm nhân sự…">
                 <select class="form-control" id="assignType"></select>
@@ -151,8 +156,8 @@ window.MM_PAGE = function (MM) {
                 { label: 'Nhân sự', input: '<select class="form-control" id="fbEmployee">' + employeeOptions + '</select>' },
                 { label: 'Loại phụ cấp', input: '<select class="form-control" id="fbType">' + typeOptions(item ? item.ma_phu_cap : '', 'Chọn loại phụ cấp') + '</select>' },
                 { label: 'Mức hưởng', input: '<input type="number" min="0" class="form-control" id="fbAmount" value="' + (item ? item.muc_huong_ap_dung : 0) + '">', hint: 'Để 0 nếu muốn dùng mức mặc định của danh mục.' },
-                { label: 'Ngày hiệu lực', input: '<input type="date" class="form-control" id="fbFrom" value="' + (item ? item.ngay_hieu_luc : MM.todayISO()) + '">' },
-                { label: 'Ngày hết hạn', input: '<input type="date" class="form-control" id="fbTo" value="' + (item && item.ngay_het_han ? item.ngay_het_han : '') + '"><p class="help-block">Bỏ trống nếu không thời hạn.</p>' },
+                { label: 'Ngày hiệu lực', input: '<input type="date" class="form-control" id="fbFrom" value="' + (item ? item.ngay_hieu_luc : MM.todayISO()) + '"><p class="help-block">Phải từ đầu kỳ lương trở về trước để phủ trọn kỳ; đổi từ kỳ sau thì chọn ngày đầu kỳ sau.</p>' },
+                { label: 'Ngày hết hạn', input: '<input type="date" class="form-control" id="fbTo" value="' + (item && item.ngay_het_han ? item.ngay_het_han : '') + '"><p class="help-block">Bỏ trống nếu không thời hạn; nếu có phải sau ngày hiệu lực và không rơi giữa kỳ lương.</p>' },
                 { label: 'Trạng thái', input: '<select class="form-control" id="fbStatus">' + MM.options({ DANG_HUONG: 'Đang hưởng', TAM_DUNG: 'Tạm dừng', HET_HIEU_LUC: 'Hết hiệu lực' }, item ? item.trang_thai : 'DANG_HUONG') + '</select>' }
             ]),
             onSave: function ($modal, close) {

@@ -43,6 +43,7 @@ require __DIR__ . '/../includes/header.php';
                 Không thể tự duyệt đơn của chính mình. Duyệt đơn <strong>không tự động</strong> ghi công —
                 nhân sự cập nhật bảng công ở bước riêng.
             </div>
+            <div id="actorNotice"></div>
             <div id="approveTable"><div class="skeleton"><span></span><span></span><span></span></div></div>
         </div>
     </div>
@@ -53,6 +54,7 @@ window.MM_PAGE = function (MM) {
     var session = MM.session;
     var role = session.vai_tro;
     var canApprove = ['ADMIN', 'HR', 'TO_TRUONG'].indexOf(role) >= 0;
+    var canApproveAsEmployee = canApprove && !!session.ma_nv;
     var requests = [];
     var employees = [];
     var empMap = {};
@@ -148,6 +150,9 @@ window.MM_PAGE = function (MM) {
                     if (r.trang_thai !== 'CHO_DUYET') {
                         return r.nguoi_duyet ? '<span class="text-muted small">' + MM.escape(nameOf(r.nguoi_duyet)) + '</span>' : '<span class="text-muted">—</span>';
                     }
+                    if (!canApproveAsEmployee) {
+                        return '<span class="text-muted small">Cần tài khoản gắn hồ sơ nhân viên để duyệt đơn</span>';
+                    }
                     return '<button class="btn btn-primary btn-xs" data-approve="' + r.ma_don + '">Duyệt</button>'
                         + '<button class="btn btn-default btn-xs" data-reject="' + r.ma_don + '">Từ chối</button>';
                 } }
@@ -190,6 +195,7 @@ window.MM_PAGE = function (MM) {
     }
 
     function decide(request, approve) {
+        if (!canApproveAsEmployee) { return MM.flash('Tài khoản quản trị chưa gắn hồ sơ nhân viên nên không thể duyệt đơn. Vui lòng dùng tài khoản HR/Tổ trưởng có hồ sơ nhân viên.', 'warning'); }
         if (isMine(request)) { return MM.flash('Không thể tự duyệt đơn của chính mình.', 'warning'); }
         var verb = approve ? 'duyệt' : 'từ chối';
         if (!window.confirm('Bạn chắc chắn muốn ' + verb + ' đơn ' + MM.requestTypeLabel(request.loai_don) + ' của ' + nameOf(request.ma_nv) + '?')) { return; }
@@ -216,6 +222,8 @@ window.MM_PAGE = function (MM) {
             empMap = MM.map(employees, 'ma_nv');
             if (!session.ma_nv) {
                 $('#addRequest').prop('disabled', true).attr('title', 'Tài khoản quản trị không gắn hồ sơ nhân viên.');
+                $('#actorNotice').html('<div class="notice notice-warning">Tài khoản quản trị chưa gắn hồ sơ nhân viên: không thể gửi hoặc duyệt đơn với tư cách nhân viên. '
+                    + 'Bạn vẫn quản trị tài khoản, kỳ lương, chính sách và khóa bảng công. Vui lòng dùng tài khoản HR hoặc Tổ trưởng có hồ sơ nhân viên để duyệt đơn.</div>');
             }
             renderMine();
             renderApprove();

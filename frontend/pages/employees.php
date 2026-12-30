@@ -20,9 +20,11 @@ require __DIR__ . '/../includes/header.php';
     </div>
     <div id="empTable"><div class="skeleton"><span></span><span></span><span></span></div></div>
 </div>
+<div id="empActorNotice"></div>
 
 <script>
 window.MM_PAGE = function (MM) {
+    var canEditEmployee = !!MM.session.ma_nv;
     var employees = [];
     var departments = [];
     var salaryHistory = [];
@@ -68,7 +70,9 @@ window.MM_PAGE = function (MM) {
                 { label: 'Trạng thái', render: function (e) { return MM.badge(e.trang_thai); } },
                 { label: 'Thao tác', cls: 'actions', render: function (e) {
                     return '<button class="btn btn-default btn-xs" data-view="' + MM.escape(e.ma_nv) + '">Xem</button>'
-                        + '<button class="btn btn-default btn-xs" data-edit="' + MM.escape(e.ma_nv) + '">Sửa</button>';
+                        + (canEditEmployee
+                            ? '<button class="btn btn-default btn-xs" data-edit="' + MM.escape(e.ma_nv) + '">Sửa</button>'
+                            : '<button type="button" class="btn btn-default btn-xs" disabled title="Tài khoản quản trị chưa gắn hồ sơ nhân viên; cần tài khoản HR có hồ sơ để sửa hồ sơ.">Sửa</button>');
                 } }
             ],
             footer: 'Hiển thị ' + rows.length + ' / ' + employees.length + ' hồ sơ.'
@@ -155,6 +159,7 @@ window.MM_PAGE = function (MM) {
 
     function openForm(emp) {
         var isEdit = !!emp;
+        if (isEdit && !canEditEmployee) { return MM.flash('Tài khoản quản trị chưa gắn hồ sơ nhân viên nên không thể sửa hồ sơ hiện có (thay đổi lương/đơn giá/bậc/phụ cấp cần ghi nhận người duyệt là nhân viên). Vui lòng dùng tài khoản HR.', 'warning'); }
         var deptOptions = departments.map(function (d) {
             return '<option value="' + d.ma_don_vi + '"' + (emp && emp.ma_don_vi === d.ma_don_vi ? ' selected' : '') + '>' + MM.escape(d.ten_don_vi) + '</option>';
         }).join('');
@@ -250,6 +255,10 @@ window.MM_PAGE = function (MM) {
             departments = result[1];
             salaryHistory = result[2];
             deptMap = MM.map(departments, 'ma_don_vi');
+            if (!canEditEmployee) {
+                $('#empActorNotice').html('<div class="notice notice-warning">Tài khoản quản trị chưa gắn hồ sơ nhân viên: có thể xem và thêm hồ sơ nhưng không thể sửa hồ sơ hiện có. '
+                    + 'Thay đổi lương, đơn giá, bậc tay nghề hoặc phụ cấp độc hại cần ghi nhận người duyệt là nhân viên. Vui lòng dùng tài khoản HR có hồ sơ nhân viên.</div>');
+            }
             $('#empDept').html(MM.options(departments.reduce(function (acc, d) { acc[d.ma_don_vi] = d.ten_don_vi; return acc; }, {}), $('#empDept').val(), true, 'Tất cả đơn vị'));
             render();
         }).catch(function (error) {

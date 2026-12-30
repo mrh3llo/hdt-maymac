@@ -15,6 +15,12 @@ function client(base, respond) {
     return { api: window.MM_API, calls };
 }
 (async () => {
+    const deployed = { window: {} };
+    vm.runInNewContext(fs.readFileSync(path.join(root, 'frontend/config/config.js'), 'utf8'), deployed);
+    const configured = client(deployed.window.APP_CONFIG.API_BASE_URL, () => ({ ok: true, status: 200, text: async () => '{}' }));
+    await configured.api.request('GET', '/auth/csrf');
+    assert.equal(configured.calls[0].url, 'https://maymac.onrender.com/api/v1/auth/csrf');
+
     const c = client('https://api.example.com/api/v1', () => ({ ok: true, status: 200, text: async () => '{"ok":true}' }));
     await c.api.post('accounts', { password: 'private' });
     assert.equal(c.calls[0].url, 'https://api.example.com/api/v1/accounts');

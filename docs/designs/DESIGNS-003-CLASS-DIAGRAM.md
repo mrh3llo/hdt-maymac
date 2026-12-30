@@ -21,6 +21,9 @@ classDiagram
     PayrollService --> BangLuongTemplate
     PayrollService --> PhieuLuongRepository
     PayrollWorkflow --> PayrollService
+    PayrollWorkflow --> PayrollReconciler
+    PayrollService --> T4Config
+    ResourceController --> WorkflowTransactions
     PayrollWorkflow --> WorkflowLock
     PayrollWorkflow --> BusinessDataService
     ResourceController --> PayrollWorkflow
@@ -73,17 +76,17 @@ flowchart TD
     A[KT hoặc ADMIN yêu cầu tính] --> B[Transaction và khóa kỳ]
     B --> C{Công khóa, đơn xử lý, sản lượng nghiệm thu, chính sách đủ?}
     C -- Không --> X[409 và rollback]
-    C -- Có --> D{Nhóm HO_TRO_KCS có trong kỳ?}
+    C -- Có --> D{Có nhóm hỗ trợ nhưng thiếu hoặc sai cấu hình T4?}
     D -- Có --> X
     D -- Không --> E[Factory và đa hình, Template 13 khoản BigDecimal]
-    E --> F[Ghi nháp, 13 dòng, dấu nguồn]
+    E --> F[Ghi nháp, 13 dòng và các tổng]
     F --> G[Người dùng rà soát và yêu cầu chốt]
-    G --> H{Nguồn còn đúng và đủ phiếu?}
+    G --> H{Tái tính không ghi; đủ nhân viên và 13 chi tiết/cơ sở/tổng khớp?}
     H -- Không --> X
     H -- Có --> I[Chốt phiếu và khóa kỳ cùng giao dịch]
     I --> J[Trigger giữ snapshot, cá nhân chỉ xem phiếu của mình]
 ~~~
 
-T4 HO_TRO_KCS hoãn theo chủ dự án, không tự tính 0 hoặc shortcut. Nếu lỗi xảy ra giữa kỳ, toàn giao dịch rollback và nháp cũ giữ nguyên. Tính lại cần confirm=true; không tự xóa dữ liệu deploy để làm test đạt. In trình duyệt được giữ; xuất PDF/Excel nâng cao chưa thuộc phạm vi đã giao.
+T4 toàn nhà máy dùng T4Config theo kỳ; profile test chứa giá trị giả lập, live thiếu cấu hình phải lỗi rõ. Công đoạn cuối lấy từ toàn bộ định nghĩa, không từ các phiếu đã phát sinh. Chốt dùng PayrollReconciler, không sửa bản nháp hoặc dùng dấu nguồn. Global advisory lock giao dịch PostgreSQL bảo vệ cả insert/delete/đổi phạm vi; timeout 5 giây, READ COMMITTED và retry transient tối đa 3 giao dịch. Lỗi nghiệp vụ không retry, toàn giao dịch rollback. Tính lại cần confirm=true.
 
-D18/D19: SchemaCompatibility chỉ đọc metadata; trên live thiếu nguon_du_lieu thì tính/chốt dừng409 trước khi ghi. Các trường tùy chọn không có được phản ánh qua capability, actor NV giữ FK/CHECK cũ. Không DDL, không tự đổi role hoặc bỏ kiểm tra snapshot. Báo cáo luồng này ở REPORTS-010.
+D18/D20: SchemaCompatibility chỉ đọc metadata; không phụ thuộc nguon_du_lieu. Ghi chú công không hỗ trợ được phản ánh qua capability, actor NV giữ FK/CHECK cũ. Không DDL, không tự đổi role hoặc bỏ kiểm tra snapshot. REPORTS-010 là lịch sử cơ chế chặn trước D20; luồng mới ở REPORTS-013.

@@ -148,30 +148,33 @@ window.MM_PAGE = function (MM) {
         var page = rows.slice(0, limit);
         var locked = isLocked();
 
+        var columns = [
+            { label: 'Ngày', render: function (a) { return MM.date(a.ngay_cham_cong); } },
+            { label: 'Nhân viên', render: function (a) {
+                var emp = empMap[a.ma_nv];
+                return emp ? '<strong>' + MM.escape(emp.ho_ten) + '</strong><div class="text-muted small">' + MM.escape(emp.ma_nv + ' · ' + (deptMap[emp.ma_don_vi] ? deptMap[emp.ma_don_vi].ten_don_vi : emp.ma_don_vi)) + '</div>' : MM.escape(a.ma_nv);
+            } },
+            { label: 'Ca', render: function (a) {
+                var shift = shifts.filter(function (s) { return s.ma_ca === a.ma_ca; })[0];
+                return shift ? MM.escape(shift.ten_ca) + '<div class="text-muted small">' + shift.gio_bat_dau + '–' + shift.gio_ket_thuc + '</div>' : MM.escape(a.ma_ca);
+            } },
+            { label: 'Công', cls: 'num', render: function (a) { return MM.number(a.so_cong_ghi_nhan); } },
+            { label: 'OT', cls: 'num', render: function (a) { return a.so_gio_ot ? MM.number(a.so_gio_ot) + ' giờ' : '—'; } },
+            { label: 'Trạng thái', render: function (a) { return MM.badge(a.trang_thai_cong); } }
+        ];
+        if (supportsNotes) {
+            columns.push({ label: 'Ghi chú', render: function (a) { return a.ghi_chu ? MM.escape(a.ghi_chu) : '<span class="text-muted">—</span>'; } });
+        }
+        columns.push({ label: 'Thao tác', cls: 'actions', render: function (a) {
+            if (locked) { return '<span class="text-muted">Đã khóa</span>'; }
+            return '<button class="btn btn-default btn-xs" data-edit-att="' + a.id + '">Sửa</button>'
+                + (isManager ? '<button class="btn btn-default btn-xs" data-del-att="' + a.id + '">Xóa</button>' : '');
+        } });
         MM.renderTable('#attTable', {
             rows: page,
             emptyTitle: 'Chưa có bản ghi công',
             emptyHint: 'Thêm bản ghi công cho kỳ này hoặc đổi bộ lọc.',
-            columns: [
-                { label: 'Ngày', render: function (a) { return MM.date(a.ngay_cham_cong); } },
-                { label: 'Nhân viên', render: function (a) {
-                    var emp = empMap[a.ma_nv];
-                    return emp ? '<strong>' + MM.escape(emp.ho_ten) + '</strong><div class="text-muted small">' + MM.escape(emp.ma_nv + ' · ' + (deptMap[emp.ma_don_vi] ? deptMap[emp.ma_don_vi].ten_don_vi : emp.ma_don_vi)) + '</div>' : MM.escape(a.ma_nv);
-                } },
-                { label: 'Ca', render: function (a) {
-                    var shift = shifts.filter(function (s) { return s.ma_ca === a.ma_ca; })[0];
-                    return shift ? MM.escape(shift.ten_ca) + '<div class="text-muted small">' + shift.gio_bat_dau + '–' + shift.gio_ket_thuc + '</div>' : MM.escape(a.ma_ca);
-                } },
-                { label: 'Công', cls: 'num', render: function (a) { return MM.number(a.so_cong_ghi_nhan); } },
-                { label: 'OT', cls: 'num', render: function (a) { return a.so_gio_ot ? MM.number(a.so_gio_ot) + ' giờ' : '—'; } },
-                { label: 'Trạng thái', render: function (a) { return MM.badge(a.trang_thai_cong); } },
-                { label: 'Ghi chú', render: function (a) { return a.ghi_chu ? MM.escape(a.ghi_chu) : '<span class="text-muted">—</span>'; } },
-                { label: 'Thao tác', cls: 'actions', render: function (a) {
-                    if (locked) { return '<span class="text-muted">Đã khóa</span>'; }
-                    return '<button class="btn btn-default btn-xs" data-edit-att="' + a.id + '">Sửa</button>'
-                        + (isManager ? '<button class="btn btn-default btn-xs" data-del-att="' + a.id + '">Xóa</button>' : '');
-                } }
-            ],
+            columns: columns,
             footer: 'Hiển thị <strong>' + page.length + '</strong> / ' + rows.length + ' bản ghi.'
                 + (rows.length > page.length ? ' <button type="button" class="btn btn-default btn-xs" id="loadMore">Xem thêm 50</button>' : '')
         });
@@ -233,9 +236,10 @@ window.MM_PAGE = function (MM) {
                     so_cong_ghi_nhan: cong,
                     so_gio_ot: ot,
                     he_so_ot: ot > 0 ? Number($('#faOtFactor').val()) : 1.0,
-                    trang_thai_cong: status,
-                    ghi_chu: note
+                    trang_thai_cong: status
                 };
+                // Chỉ gửi ghi chú khi CSDL thực sự hỗ trợ cột này; nếu không, bỏ hẳn trường khỏi payload.
+                if (supportsNotes) { payload.ghi_chu = note; }
                 var action = isEdit ? MM.api.put('attendance', record.id, payload) : MM.api.post('attendance', payload);
                 action.then(function () { close(); MM.flash(isEdit ? 'Đã cập nhật bản ghi công.' : 'Đã ghi công.'); return reload(); })
                     .catch(function (error) { MM.modalError($modal, error.message); });
@@ -296,9 +300,7 @@ window.MM_PAGE = function (MM) {
         var next = !lock.locked;
         if (!window.confirm((next ? 'Khóa' : 'Mở khóa') + ' bảng công tháng ' + p.thang + '/' + p.nam + '?')) { return; }
         MM.api.put('attendanceLocks', p.ma_ky_luong, {
-            locked: next,
-            locked_at: next ? new Date().toISOString() : null,
-            locked_by: next ? session.username : null
+            locked: next
         }).then(function () {
             return MM.api.get('attendanceLocks').then(function (rows) { locks = rows; });
         }).then(function () {

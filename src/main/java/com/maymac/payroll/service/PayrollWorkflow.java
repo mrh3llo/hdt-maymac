@@ -1,7 +1,9 @@
 package com.maymac.payroll.service;
 
 import com.maymac.payroll.security.AccountAccess;
+import com.maymac.payroll.domain.entity.PhieuLuong;
 import com.maymac.payroll.domain.enums.MaCauHinh;
+import java.math.BigDecimal;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -12,10 +14,9 @@ import jakarta.persistence.EntityManager;
 @Transactional
 public class PayrollWorkflow {
     private final JdbcTemplate db;private final AccountAccess access;private final WorkflowLock mutex;
-    private final SchemaCompatibility schema;
     private final PayrollService payroll;private final BusinessDataService data;private final EntityManager entities;
-    public PayrollWorkflow(JdbcTemplate db,AccountAccess access,WorkflowLock mutex,PayrollService payroll,BusinessDataService data,EntityManager entities,SchemaCompatibility schema){
-        this.db=db;this.access=access;this.mutex=mutex;this.payroll=payroll;this.data=data;this.entities=entities;this.schema=schema;
+    public PayrollWorkflow(JdbcTemplate db,AccountAccess access,WorkflowLock mutex,PayrollService payroll,BusinessDataService data,EntityManager entities){
+        this.db=db;this.access=access;this.mutex=mutex;this.payroll=payroll;this.data=data;this.entities=entities;
     }
     private void prerequisites(String id) {
         var period=data.raw("payrollPeriods",id);
@@ -47,33 +48,64 @@ public class PayrollWorkflow {
         try{for(var field:MaCauHinh.class.getDeclaredFields())if(field.getType()==String.class&&!present.contains((String)field.get(null)))
             throw new IllegalStateException("Thiếu chính sách có hiệu lực: "+field.getName());}catch(IllegalAccessException e){throw new IllegalStateException("Không đọc được chính sách.");}
     }
-    private String stamp() {
-        // shortcut: dữ liệu trường học nhỏ; khi tải tăng chỉ băm các hàng đầu vào thuộc kỳ.
-        List<String> tables=List.of("nhan_vien","cong_nhan_may_khoan","cong_nhan_ho_tro_kcs","to_truong_chuyen","nv_van_phong_ky_thuat",
-            "nhan_vien_phu_cap","danh_muc_phu_cap","cau_hinh_chinh_sach","cham_cong","don_tu","phieu_san_luong","cong_doan_may","ma_hang","phong_ban_chuyen","khoa_bang_cong");
-        String union=String.join(" union all ",tables.stream().map(t->"select '"+t+":'||to_jsonb(t)::text value from "+t+" t").toList());
-        return db.queryForObject("select md5(coalesce(string_agg(value,'|' order by value),'')) from ("+union+") inputs",String.class);
+    private static String text(Map<String,Object> row,String key){return Objects.toString(row.get(key),"");}
+    private static BigDecimal dec(Map<String,Object> row,String key){
+        Object value=row.get(key);
+        if(value==null)return null;
+        if(value instanceof BigDecimal b)return b;
+        return new BigDecimal(value.toString());
+    }
+    private PayrollReconciler.Draft storedDraft(String id) {
+        List<PayrollReconciler.Slip> slips=db.queryForList("""
+            select ma_phieu_luong,ma_ky_luong,ma_nv,loai_nv_tai_thoi_diem,tong_thu_nhap,
+                   tong_phu_cap_thuong,tong_khau_tru,luong_thuc_lanh,trang_thai
+            from phieu_luong where ma_ky_luong=? order by ma_nv
+            """,id).stream().map(r->new PayrollReconciler.Slip(
+                text(r,"ma_phieu_luong"),text(r,"ma_ky_luong"),text(r,"ma_nv"),text(r,"loai_nv_tai_thoi_diem"),
+                dec(r,"tong_thu_nhap"),dec(r,"tong_phu_cap_thuong"),dec(r,"tong_khau_tru"),
+                dec(r,"luong_thuc_lanh"),text(r,"trang_thai"))).toList();
+        List<PayrollReconciler.Detail> details=db.queryForList("""
+            select c.ma_phieu_luong,c.ma_khoan_muc,c.nhom_khoan_muc,c.dien_giai,
+                   c.so_luong_hoac_ty_le,c.don_gia,c.thanh_tien
+            from chi_tiet_phieu_luong c join phieu_luong p on p.ma_phieu_luong=c.ma_phieu_luong
+            where p.ma_ky_luong=? order by c.ma_phieu_luong,c.ma_khoan_muc
+            """,id).stream().map(r->new PayrollReconciler.Detail(
+                text(r,"ma_phieu_luong"),text(r,"ma_khoan_muc"),text(r,"nhom_khoan_muc"),
+                text(r,"dien_giai"),dec(r,"so_luong_hoac_ty_le"),dec(r,"don_gia"),dec(r,"thanh_tien"))).toList();
+        return new PayrollReconciler.Draft(id,slips,details);
     }
     public List<Map<String,Object>> calculate(String id,boolean confirm){
-        mutex.acquire();access.current().require("ADMIN","KE_TOAN");schema.requirePayrollSource();
+        mutex.acquire();access.current().require("ADMIN","KE_TOAN");
         db.queryForList("select ma_ky_luong from ky_luong where ma_ky_luong=? for update",id);
         prerequisites(id);
         if(db.queryForObject("select count(*) from phieu_luong where ma_ky_luong=?",Integer.class,id)>0&&!confirm)
             throw new IllegalStateException("Đã có bản nháp; cần xác nhận tính lại.");
         entities.clear();payroll.tinhLuong(id);entities.flush();
-        db.update("update ky_luong set nguon_du_lieu=? where ma_ky_luong=?",stamp(),id);
         return data.list("payslips").stream().filter(r->id.equals(r.get("ma_ky_luong"))).toList();
     }
     public void close(String id){
-        mutex.acquire();access.current().require("ADMIN","KE_TOAN");schema.requirePayrollSource();
-        db.queryForList("select ma_ky_luong from ky_luong where ma_ky_luong=? for update",id);prerequisites(id);
-        String previous=db.queryForObject("select nguon_du_lieu from ky_luong where ma_ky_luong=?",String.class,id);
-        if(previous==null||!previous.equals(stamp()))throw new IllegalStateException("Dữ liệu đầu vào đã đổi hoặc chưa tính lương. Cần tính lại bản nháp.");
-        int expected=db.queryForObject("select count(*) from nhan_vien where trang_thai<>'DA_NGHI_VIEC' and ngay_vao_lam<=(select ngay_ket_thuc from ky_luong where ma_ky_luong=?)",Integer.class,id);
-        int actual=db.queryForObject("select count(*) from phieu_luong where ma_ky_luong=? and trang_thai='BAN_NHAP'",Integer.class,id);
-        if(expected==0||actual!=expected)throw new IllegalStateException("Chưa có đủ phiếu nháp để chốt kỳ.");
+        mutex.acquire();access.current().require("ADMIN","KE_TOAN");
+        db.queryForList("select ma_ky_luong from ky_luong where ma_ky_luong=? for update",id);
+        prerequisites(id);
+        var stored=storedDraft(id);
+        if(stored.slips().isEmpty())
+            throw new IllegalStateException("Chưa có bản nháp lương cho kỳ "+id+". Hãy tính lương và tính lại bản nháp trước khi chốt.");
+        entities.clear();
+        List<PhieuLuong> ketQua=payroll.tinhKetQua(id);
+        if(ketQua.isEmpty())
+            throw new IllegalStateException("Chưa có nhân viên đủ điều kiện để chốt kỳ "+id+". Hãy kiểm tra dữ liệu và tính lại bản nháp.");
+        var expected=PayrollReconciler.fromEntities(id,ketQua);
+        var differences=PayrollReconciler.compare(id,stored,expected);
+        if(!differences.isEmpty()){
+            String detail=String.join("; ",differences.subList(0,Math.min(5,differences.size())));
+            if(differences.size()>5)detail+="; … và "+(differences.size()-5)+" khác biệt khác";
+            throw new IllegalStateException("Bản nháp lương kỳ "+id+" không khớp với kết quả tính lại từ dữ liệu đầu vào hiện hành. Hãy tính lại bản nháp và rà soát trước khi chốt. Khác biệt: "+detail);
+        }
+        int expectedCount=expected.slips().size();
         db.execute("set constraints all immediate");
-        db.update("update phieu_luong set trang_thai='DA_CHOT' where ma_ky_luong=?",id);
-        db.update("update ky_luong set trang_thai='DA_KHOA' where ma_ky_luong=?",id);
+        int updated=db.update("update phieu_luong set trang_thai='DA_CHOT' where ma_ky_luong=? and trang_thai='BAN_NHAP'",id);
+        if(updated!=expectedCount)throw new IllegalStateException("Số phiếu nháp thay đổi trong lúc chốt kỳ "+id+". Hãy tính lại bản nháp.");
+        int closed=db.update("update ky_luong set trang_thai='DA_KHOA' where ma_ky_luong=? and trang_thai<>'DA_KHOA'",id);
+        if(closed!=1)throw new IllegalStateException("Kỳ lương "+id+" đã chốt hoặc không thể chốt lại.");
     }
 }

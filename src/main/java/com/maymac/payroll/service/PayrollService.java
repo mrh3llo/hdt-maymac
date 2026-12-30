@@ -1,5 +1,6 @@
 package com.maymac.payroll.service;
 
+import com.maymac.payroll.config.T4Config;
 import com.maymac.payroll.domain.entity.CauHinhChinhSach;
 import com.maymac.payroll.domain.entity.KyLuong;
 import com.maymac.payroll.domain.entity.NhanVien;
@@ -14,6 +15,7 @@ import com.maymac.payroll.domain.strategy.VuotDinhMucThuongStrategy;
 import com.maymac.payroll.domain.template.BangLuongTemplate;
 import com.maymac.payroll.domain.template.KetQuaTinhLuong;
 import com.maymac.payroll.domain.template.KyLuongContext;
+import com.maymac.payroll.domain.template.T4Parameters;
 import com.maymac.payroll.repository.CauHinhChinhSachRepository;
 import com.maymac.payroll.repository.KyLuongRepository;
 import com.maymac.payroll.repository.NhanVienRepository;
@@ -43,9 +45,17 @@ public class PayrollService {
     private final BangLuongTemplate bangLuongTemplate;
     private final ProgressiveTaxStrategy taxStrategy;
     private final VuotDinhMucThuongStrategy thuongNangSuatStrategy;
+    private final T4Config t4Config;
+    private final jakarta.persistence.EntityManager entities;
+    private final WorkflowLock mutex;
 
+    /**
+     * Tính và lưu bản nháp. Kết quả được tính xong hoàn toàn trước khi xóa bản nháp cũ,
+     * nên lỗi đầu vào/cấu hình không làm mất bản nháp đang có.
+     */
     @Transactional
     public List<PhieuLuong> tinhLuong(String maKyLuong) {
+        mutex.acquire();
         KyLuong kyLuong = kyLuongRepository.findById(maKyLuong)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy kỳ lương " + maKyLuong));
         if (kyLuong.getTrangThai() == TrangThaiKyLuong.DA_KHOA) {
@@ -56,9 +66,24 @@ public class PayrollService {
         if (phieuCu.stream().anyMatch(p -> p.getTrangThai() == TrangThaiPhieuLuong.DA_CHOT)) {
             throw new IllegalStateException("Kỳ lương " + maKyLuong + " đã có phiếu chốt, không thể tính lại");
         }
+        List<PhieuLuong> ketQua = tinhKetQua(kyLuong);
         phieuLuongRepository.deleteAll(phieuCu);
         // Flush để DELETE chạy trước INSERT, tránh vi phạm unique (ma_ky_luong, ma_nv) khi tính lại.
         phieuLuongRepository.flush();
+        return phieuLuongRepository.saveAll(ketQua);
+    }
+
+    /** Tính thuần từ đầu vào hiện hành, không ghi/xóa CSDL; dùng cho cả tính nháp và chốt. */
+    public List<PhieuLuong> tinhKetQua(String maKyLuong) {
+        KyLuong kyLuong = kyLuongRepository.findById(maKyLuong)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy kỳ lương " + maKyLuong));
+        return tinhKetQua(kyLuong);
+    }
+
+    private List<PhieuLuong> tinhKetQua(KyLuong kyLuong) {
+        if (kyLuong.getTrangThai() == TrangThaiKyLuong.DA_KHOA) {
+            throw new IllegalStateException("Kỳ lương " + kyLuong.getMaKyLuong() + " đã khóa, không thể tính/chốt");
+        }
 
         Map<String, BigDecimal> thamSo = cauHinhChinhSachRepository.findAll().stream()
                 .filter(c -> !c.getNgayApDung().isAfter(kyLuong.getNgayKetThuc()))
@@ -69,17 +94,28 @@ public class PayrollService {
                         kyLuong.getNgayBatDau(), kyLuong.getNgayKetThuc(),
                         TrangThaiPhieuSanLuong.DA_XAC_NHAN);
 
-        KyLuongContext ctx = new KyLuongContext(
-                kyLuong, thamSo, taxStrategy, thuongNangSuatStrategy, phieuSanLuong);
-
-        List<PhieuLuong> ketQua = new ArrayList<>();
+        List<NhanVien> duDieuKien = new ArrayList<>();
         for (NhanVien nhanVien : nhanVienRepository.findAll()) {
             if (nhanVien.getTrangThai() == TrangThaiNhanVien.DA_NGHI_VIEC || nhanVien.getNgayVaoLam().isAfter(kyLuong.getNgayKetThuc())) {
                 continue;
             }
-            ketQua.add(taoPhieuLuong(maKyLuong, kyLuong, nhanVien, ctx));
+            duDieuKien.add(nhanVien);
         }
-        return phieuLuongRepository.saveAll(ketQua);
+
+        T4Parameters t4 = null;
+        if (duDieuKien.stream().anyMatch(nv -> nv.getLoaiNhanVien() == com.maymac.payroll.domain.enums.LoaiNhanVien.HO_TRO_KCS)) {
+            t4 = t4Config.requireFor(kyLuong.getMaKyLuong(), kyLuong.getTrangThai());
+        }
+
+        KyLuongContext ctx = new KyLuongContext(
+                kyLuong, thamSo, taxStrategy, thuongNangSuatStrategy, phieuSanLuong, t4,
+                t4 == null ? List.of() : entities.createQuery("select c from CongDoanMay c", com.maymac.payroll.domain.entity.CongDoanMay.class).getResultList());
+
+        List<PhieuLuong> ketQua = new ArrayList<>();
+        for (NhanVien nhanVien : duDieuKien) {
+            ketQua.add(taoPhieuLuong(kyLuong.getMaKyLuong(), kyLuong, nhanVien, ctx));
+        }
+        return ketQua;
     }
 
     private PhieuLuong taoPhieuLuong(String maKyLuong, KyLuong kyLuong,

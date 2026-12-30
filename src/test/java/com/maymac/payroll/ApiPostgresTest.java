@@ -175,6 +175,8 @@ class ApiPostgresTest extends ApiTestSupport {
         String java=Path.of(System.getProperty("java.home"),"bin","java.exe").toString();
         if(!Files.exists(Path.of(java)))java=Path.of(System.getProperty("java.home"),"bin","java").toString();
         String driver=Path.of(org.postgresql.Driver.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString();
+        Files.copy(Path.of(driver),folder.resolve("postgresql.jar"));
+        driver="postgresql.jar"; // Classpath tương đối tránh lỗi argv đường dẫn có dấu trên JDK Windows.
         var process=new ProcessBuilder(java,"-Xmx96m","-cp",driver,"CheckDatabase.java","--catalog").directory(folder.toFile()).redirectErrorStream(true);
         process.environment().put("SPRING_DATASOURCE_URL","jdbc:postgresql://127.0.0.1:55432/"+database);
         process.environment().put("SPRING_DATASOURCE_USERNAME","payroll_backend");

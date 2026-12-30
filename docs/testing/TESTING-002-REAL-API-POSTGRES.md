@@ -1,5 +1,7 @@
 # KIỂM THỬ API THẬT VÀ POSTGRESQL
 
+> Phiên 29/12/2026: xem REPORTS-013 cho mã và bằng chứng mới. 52 test mới PASS (34 không DB +18 PostgreSQL), 0 failure/error/skip; 45 mutation paths chờ khóa, scenario bốn nhóm và restart đạt. HTTP client thật local sáu vai trò/15 trang đạt; không phải browser/Java17. Maven verify chạy52 test đạt nhưng package bị chặn do cache offline thiếu POM/dependency maven-jar-plugin. Các số 26/31 và giới hạn nguồn nháp/T4 bên dưới là lịch sử trước D20–D22, không thay kết quả phiên này. Hosted login đã được chủ dự án xác nhận.
+
 > Báo cáo lịch sử trước đóng băng. Kết quả hiện hành sau sửa tương thích live: 31 test PASS, 0 lỗi/skip, JDK27; xem REPORTS-010. Các ghi nhận upgrade/26 test dưới đây không cấp quyền thay DB live hoặc chứng minh code mới.
 
 Ngày 26/12/2026. Báo cáo mới cho bản API, không tái sử dụng số 9 test cũ hoặc nghiệm thu mock. Java local chạy JDK 27, compiler release 17 (class version 61); chưa chạy image runtime Java 17. PostgreSQL 17 container riêng maymac-api-test tại localhost:55432 do chủ dự án khởi động; công cụ không có quyền Docker pipe.

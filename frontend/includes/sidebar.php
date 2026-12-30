@@ -31,7 +31,7 @@ $menu = [
 ];
 ?>
 <aside class="sidebar" id="sidebar">
-    <a class="brand" href="<?= BASE_URL ?>/index.php">
+    <a class="brand" href="<?= BASE_URL ?>/pages/dashboard.php">
         <span class="brand-mark">M</span>
         <span class="brand-text">
             <strong>MayMac</strong>
